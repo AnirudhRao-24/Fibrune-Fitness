@@ -13,6 +13,7 @@ export type PanelProps = {
   lib: Exercise[];
   state: State;
   open: (s: string) => void;
+  viewMuscle: (region: string) => void;
   navigate: (i: number) => void;
   sets: SetLog[];
   change: (s: SetLog[]) => void;

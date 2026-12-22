@@ -23,6 +23,7 @@ import { cleanLegacy } from "../storage/legacy";
 import { Account, type RecordSet } from "../storage/vault";
 import { useMotion } from "./navigation";
 import { weightFactor } from "../shared/format";
+import type { MuscleSelection } from "../features/body/regions";
 
 export function useWorkspace({
   account,
@@ -53,7 +54,8 @@ export function useWorkspace({
     [filter, limit] = useState("All equipment"),
     [notice, tell] = useState(""),
     [pending, setPending] = useState(false),
-    [profileSection, setProfileSection] = useState(0);
+    [profileSection, setProfileSection] = useState(0),
+    [selection, selectMuscle] = useState<MuscleSelection>();
   const current = React.useRef(journal);
   const saveRevision = React.useRef(0);
   const confirmation = React.useRef("");
@@ -205,12 +207,17 @@ export function useWorkspace({
   }
   function navigate(i: number) {
     showMovement(undefined);
+    selectMuscle(undefined);
     shift(0);
     go(i);
     if (i === 5) setProfileSection(0);
     open("");
     tell("");
     window.scrollTo(0, 0);
+  }
+  function viewMuscle(region: string) {
+    navigate(0);
+    selectMuscle({ region });
   }
   function preview(ex: Exercise) {
     navigate(0);
@@ -271,6 +278,7 @@ export function useWorkspace({
     open,
     profile,
     startPlan,
+    viewMuscle,
   };
   const finishSets = d.live ? sets.filter((s) => s.done) : sets;
   const favorites = d.favorites || [];
@@ -358,6 +366,8 @@ export function useWorkspace({
     factor,
     profile,
     profileSection,
+    selection,
+    selectMuscle,
     pending,
     editMealDraft,
     startPlan,

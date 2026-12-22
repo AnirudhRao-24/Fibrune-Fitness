@@ -13,6 +13,7 @@ export type JournalProps = {
   navigate: (n: number) => void;
   profile: (nutrition?: boolean) => void;
   startPlan: (date?: string) => void;
+  viewMuscle: (region: string) => void;
 };
 export const f = (n: number) => Math.round(n).toLocaleString();
 export const labels: Record<string, string> = {

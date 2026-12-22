@@ -32,6 +32,7 @@ export function Today({
   navigate,
   profile,
   startPlan,
+  viewMuscle,
 }: Props) {
   const today = day(time),
     entry = d.entries?.find((e) => e.day === today),
@@ -301,7 +302,7 @@ export function Today({
           <div className="recoveryList">
             {tired.length ? (
               tired.map((s) => (
-                <button key={s.name} onClick={() => open(s.name)}>
+                <button key={s.name} onClick={() => viewMuscle(s.name)}>
                   {muscleLabel(s.name)} <b>{recoveryLabel(s)}</b>
                 </button>
               ))

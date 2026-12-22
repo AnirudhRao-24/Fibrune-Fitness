@@ -1,8 +1,8 @@
 import { ArrowRight, Dumbbell } from "lucide-react";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import type { Workspace } from "../../app/useWorkspace";
 import { date } from "../../components/fields";
-import { gymRegions, muscleLabel, type MuscleSelection } from "./regions";
+import { gymRegions, muscleLabel } from "./regions";
 import { outlook, recoveryLabel } from "../../domain/engine";
 import { focusOf } from "../../domain/planning";
 
@@ -25,8 +25,9 @@ export function BodyPage({
   lib,
   navigate,
   warm,
+  selection,
+  selectMuscle: select,
 }: Workspace) {
-  const [selection, select] = useState<MuscleSelection>();
   const [draftOverlay, showDraft] = useState(false);
   const draftWeights = React.useMemo(
     () =>
@@ -42,9 +43,6 @@ export function BodyPage({
   const viewer = useRef<HTMLElement>(null);
   const selected = state.find((muscle) => muscle.name === selection?.region);
   const score = selected?.sides?.[selection?.side || ""] || selected;
-  useEffect(() => {
-    if (tab !== 0) select(undefined);
-  }, [tab]);
   function pickFromList(region: string) {
     select({ region });
     if (matchMedia("(max-width: 800px)").matches) {

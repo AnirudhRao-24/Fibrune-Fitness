@@ -58,7 +58,7 @@ function Chart({ series }: { series: { day: string; value: number }[] }) {
     </>
   );
 }
-export function Progress({ d, time, lib, open }: Props) {
+export function Progress({ d, time, lib, viewMuscle }: Props) {
   const [metric, choose] = useState("weight"),
     names = [...new Set(d.log.flatMap((w) => w.sets.map((s) => s.name)))],
     [name, pick] = useState(names[0]);
@@ -161,7 +161,7 @@ export function Progress({ d, time, lib, open }: Props) {
               {Object.entries(counts)
                 .sort((a, b) => b[1] - a[1])
                 .map(([m, n]) => (
-                  <button key={m} onClick={() => open(m)}>
+                  <button key={m} onClick={() => viewMuscle(m)}>
                     {muscleLabel(m)}
                     <progress value={n} max={max} />
                     {n}

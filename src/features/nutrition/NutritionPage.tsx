@@ -45,7 +45,7 @@ export function NutritionPage({
     pending || !items.length || items.some((item) => item.qty <= 0);
 
   function logMeal() {
-    const date = draft?.date || day(time);
+    const date = draft?.date ?? day(time);
     const at = logTime(date, draft?.editingAt);
     if (at === undefined) {
       setMessage("Choose a valid meal date.");

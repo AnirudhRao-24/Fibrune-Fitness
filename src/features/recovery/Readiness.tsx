@@ -6,7 +6,7 @@ import { round } from "../../shared/format";
 import { Map2D } from "../body/Map2D";
 import { muscleLabel } from "../body/regions";
 
-export function Readiness({ d, time, state, open, lib }: Props) {
+export function Readiness({ d, time, state, open, lib, viewMuscle }: Props) {
   const entry = d.entries?.find((x) => x.day === day(time));
   const tracked = state.filter((x) => x.last);
   const rows: [string, string, number | undefined][] = [
@@ -56,13 +56,13 @@ export function Readiness({ d, time, state, open, lib }: Props) {
       <button className="primary wide" onClick={() => open("Daily check-in")}>
         {entry ? "Update check-in" : "Log how you feel"}
       </button>
-      <Map2D state={state} />
+      <Map2D state={state} onPick={({ region }) => viewMuscle(region)} />
       <h3>Weekly muscle load</h3>
       <p>
         Lime shows direct sets. Blue shows assisting sets. Bars are relative to
         your busiest muscle group.
       </p>
-      <Volume lib={lib} d={d} time={time} state={state} open={open} />
+      <Volume lib={lib} d={d} time={time} state={state} viewMuscle={viewMuscle} />
       <button onClick={() => open("Plan week")}>
         See recovery calendar in Plan week
       </button>
@@ -73,9 +73,9 @@ function Volume({
   d,
   time,
   state,
-  open,
+  viewMuscle,
   lib,
-}: Pick<Props, "lib" | "d" | "time" | "state" | "open">) {
+}: Pick<Props, "lib" | "d" | "time" | "state" | "viewMuscle">) {
   const rows = state
     .map((s) => {
       const work = recentWork(s.name, d.log, lib, time),
@@ -91,7 +91,7 @@ function Volume({
         <button
           key={x.name}
           className="group sRow wide"
-          onClick={() => open(x.name)}
+          onClick={() => viewMuscle(x.name)}
         >
           <span>{muscleLabel(x.name)}</span>
           <div className="sBar">
