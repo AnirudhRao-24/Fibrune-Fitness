@@ -1,3 +1,4 @@
+import { Dropdown } from "../../components/Dropdown";
 import { useState } from "react";
 import { type PanelProps as Props } from "../../app/panelTypes";
 import { Line } from "../../components/charts";
@@ -60,18 +61,20 @@ export function Wearables({ d, save }: Props) {
           </div>
           <button
             className="primary"
-            onClick={() => {
+            onClick={async () => {
               const map = new Map(entries.map((x) => [x.day, x]));
               preview.forEach((x) =>
                 map.set(x.day, { ...map.get(x.day), ...x }),
               );
-              save({
+              const saved = await save({
                 entries: [...map.values()].sort((a, b) =>
                   a.day.localeCompare(b.day),
                 ),
               });
-              set([]);
-              note("Readings imported.");
+              if (saved) {
+                set([]);
+                note("Readings imported.");
+              }
             }}
           >
             Import readings
@@ -79,7 +82,7 @@ export function Wearables({ d, save }: Props) {
         </>
       )}
       <p role="status">{msg}</p>
-      <select
+      <Dropdown
         aria-label="Metric"
         value={metric}
         onChange={(e) => choose(e.target.value as typeof metric)}
@@ -87,7 +90,7 @@ export function Wearables({ d, save }: Props) {
         <option value="steps">Steps</option>
         <option value="sleep">Sleep hours</option>
         <option value="bpm">Resting heart rate</option>
-      </select>
+      </Dropdown>
       {!!readings.length && (
         <>
           <Line values={readings.map((x) => x[metric]!)} />

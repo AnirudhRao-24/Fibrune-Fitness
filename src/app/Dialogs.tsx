@@ -1,3 +1,4 @@
+import { Dropdown } from "../components/Dropdown";
 import { ScanLine, Star, X } from "lucide-react";
 import { date, select } from "../components/fields";
 import { Checkin } from "../features/journal/Checkin";
@@ -45,6 +46,7 @@ export function Dialogs({
   add,
   props,
   favorites,
+  error,
 }: Workspace) {
   return (
     <div
@@ -58,6 +60,9 @@ export function Dialogs({
             <X />
           </button>
         </h2>
+        {error && <p className="saveError" role="alert">{error}{" "}
+          <button className="link" onClick={() => open("Backup & export")}>Export a backup</button>
+        </p>}
         <Studio
           {...props}
           modal={modal}
@@ -340,11 +345,11 @@ export function Dialogs({
                 {[gear, muscles, ["", ...muscles]].map((opts, i) => (
                   <label key={i}>
                     {["Equipment", "Primary", "Secondary"][i]}
-                    <select name={["gear", "primary", "secondary"][i]}>
+                    <Dropdown name={["gear", "primary", "secondary"][i]}>
                       {opts.map((k) => (
                         <option key={k} value={k}>{i ? muscleLabel(k) : k}</option>
                       ))}
-                    </select>
+                    </Dropdown>
                   </label>
                 ))}
                 <input placeholder="Movement pattern" required name="pattern" />

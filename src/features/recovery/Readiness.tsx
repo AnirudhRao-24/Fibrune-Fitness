@@ -4,6 +4,7 @@ import { recentWork } from "../../domain/engine";
 import { day } from "../../domain/tracking";
 import { round } from "../../shared/format";
 import { Map2D } from "../body/Map2D";
+import { muscleLabel } from "../body/regions";
 
 export function Readiness({ d, time, state, open, lib }: Props) {
   const entry = d.entries?.find((x) => x.day === day(time));
@@ -92,7 +93,7 @@ function Volume({
           className="group sRow wide"
           onClick={() => open(x.name)}
         >
-          <span>{x.name}</span>
+          <span>{muscleLabel(x.name)}</span>
           <div className="sBar">
             <i style={{ width: (x.a * 100) / (rows[0].a + rows[0].b) + "%" }} />
             <i

@@ -1,3 +1,4 @@
+import { Dropdown } from "../../components/Dropdown";
 import {
   ArrowRight,
   Check,
@@ -10,7 +11,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import notices from "../../../licenses/Attribution.txt?raw";
-import { hasTargets, targets, type Profile } from "../../domain/engine";
+import { hasEnergyEstimate, hasTargets, targets, type Profile } from "../../domain/engine";
 import type { Account } from "../../storage/vault";
 import { ActivityLevel } from "./ActivityLevel";
 import { MeasurementFields } from "./Measurements";
@@ -19,6 +20,7 @@ const groups = ["Personal", "Training", "Nutrition", "Account"];
 const icons = [UserRound, Dumbbell, Utensils, ShieldCheck];
 export function ProfilePage({
   p,
+  initialSection,
   account,
   logout,
   backup,
@@ -28,6 +30,7 @@ export function ProfilePage({
 
 }: {
   p: Profile;
+  initialSection: number;
   account: Account;
   logout: () => void;
   backup: () => void;
@@ -36,7 +39,7 @@ export function ProfilePage({
   goals: string[];
 
 }) {
-  const [tab, select] = useState(0),
+  const [tab, select] = useState(initialSection),
     [draft, edit] = useState({ ...p, name: p.name }),
     [message, note] = useState("");
   const target = targets(draft);
@@ -48,7 +51,7 @@ export function ProfilePage({
     return (
       <label>
         {title}
-        <select
+        <Dropdown
           value={String(draft[key])}
           onChange={(e) => patch({ [key]: e.target.value })}
         >
@@ -56,7 +59,7 @@ export function ProfilePage({
           {options.map((s) => (
             <option key={s}>{s}</option>
           ))}
-        </select>
+        </Dropdown>
       </label>
     );
   }
@@ -147,7 +150,6 @@ export function ProfilePage({
               return;
             }
             commit({ ...draft, name: draft.name.trim() });
-            note("Changes saved");
           }}
         >
           <section hidden={tab !== 0} onInvalidCapture={() => select(0)}>
@@ -242,7 +244,7 @@ export function ProfilePage({
                 </label>
               </div>
             </details>
-            {hasTargets(draft) && (
+            {hasEnergyEstimate(draft) && (
               <p>
                 Resting energy · {Math.round(target.bmr)} kcal
                 <br />
@@ -274,11 +276,11 @@ export function ProfilePage({
           </section>
           {tab !== 3 && (
             <>
-              {hasTargets(draft) ? (
+              {hasEnergyEstimate(draft) ? (
                 <div className="targetPreview">
                   <small>Daily targets</small>
                   <div>
-                    {(["kcal", "protein", "carbs", "fat"] as const).map((k) => (
+                    {(["kcal", "protein", "carbs", "fat"] as const).filter((key) => key === "kcal" || target[key] > 0).map((k) => (
                       <span key={k}>
                         <b>
                           {Math.round(target[k])}
@@ -288,11 +290,12 @@ export function ProfilePage({
                       </span>
                     ))}
                   </div>
+                  {!hasTargets(draft) && <p>Add optional protein and fat targets in Nutrition.</p>}
                 </div>
               ) : (
                 <p className="targetHint">
-                  For daily targets, enter age, sex, height and weight under
-                  Personal, then activity, protein and fat under Nutrition.
+                  For a calorie estimate, enter age, sex, height and weight
+                  under Personal and activity level under Nutrition.
                 </p>
               )}
               {message && <p role="status">{message}</p>}

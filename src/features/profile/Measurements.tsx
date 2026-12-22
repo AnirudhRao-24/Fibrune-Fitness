@@ -1,3 +1,4 @@
+import { Dropdown } from "../../components/Dropdown";
 import type { Profile } from "../../domain/engine";
 
 type Measurements = Pick<Profile, "height" | "weight" | "units">;
@@ -34,13 +35,13 @@ export function MeasurementFields({
     <>
       <label>
         Units
-        <select
+        <Dropdown
           value={profile.units}
           onChange={(event) => patch({ units: event.target.value })}
         >
           <option value="Metric">Metric (cm, kg)</option>
           <option value="Imperial">Imperial (in, lb)</option>
-        </select>
+        </Dropdown>
       </label>
       {fields.map(({ key, label, min, max, factor }) => (
         <label key={key}>

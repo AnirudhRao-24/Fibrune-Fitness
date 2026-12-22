@@ -53,6 +53,8 @@ export function App({
     log,
     meals,
     profile,
+    profileSection,
+
     navigate,
     props,
     undo,
@@ -96,7 +98,7 @@ export function App({
           <button className="dataLink" onClick={() => open("Backup & export")}>
             <Database /> Backup & export
           </button>
-          <button className="user" onClick={profile}>
+          <button className="user" onClick={() => profile()}>
             <b>
               {p.name
                 .split(" ")
@@ -160,7 +162,7 @@ export function App({
               {account.guest ? "Guest session" : "Local account"}
             </span>
           ) : (
-            <button onClick={profile}>
+            <button onClick={() => profile(true)}>
               <SlidersHorizontal />
               Profile & targets
             </button>
@@ -169,19 +171,23 @@ export function App({
         {error && (
           <div className="saveError" role="alert">
             {error}
+            <button className="link" onClick={() => void save({}, "Changes saved")}>Retry save</button>            <button className="link" onClick={() => open("Backup & export")}>Export a backup</button>
           </div>
         )}
+
         <Shelf tab={tab} open={open} d={d} />
         {tab === 5 && (
           <ProfilePage
             p={p}
+            key={profileSection}
+            initialSection={profileSection}
 
             account={account}
             gear={gear}
             goals={goals}
             backup={() => open("Backup & export")}
             logout={logout}
-            commit={(next) => save({ p: next })}
+            commit={(next) => save({ p: next }, "Profile saved")}
           />
         )}
         {notice && (

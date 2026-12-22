@@ -4,6 +4,7 @@ import {
   exercise,
   recovery,
   hasTargets,
+  targets,
   foods,
   total,
   color,
@@ -42,6 +43,17 @@ test("Empty measurements do not yield goals or invalid recovery", () => {
   const empty = { ...p, weight: 0, sleep: 0 };
   assert.equal(hasTargets(empty), false);
   assert.ok(Number.isFinite(recovery([w], lib, empty, 1)[0].f));
+});
+test("Calorie estimate is available before setting macro targets", () => {
+  const profile = { ...p, sex: "Female", age: 30, height: 168, activity: 1.55, offset: 0, protein: 0, fat: 0 };
+  assert.equal(hasTargets(profile), false);
+  assert.ok(targets(profile).kcal > 0);
+  assert.equal(targets(profile).carbs, 0);
+});
+test("Explicit zero hours of sleep differs from an unset baseline", () => {
+  const baseline = { ...p, sleep: 0 };
+  assert.equal(recovery([w], lib, baseline, H)[0].ready, recovery([w], lib, p, H)[0].ready);
+  assert.ok(recovery([{ ...w, recordedSleep: 0 }], lib, baseline, H)[0].ready > recovery([w], lib, baseline, H)[0].ready);
 });
 test("4 eggs and 180 g chicken", () => {
   const t = total([
@@ -253,6 +265,11 @@ test("Daily readings parse, combine and reject malformed dates and impossible va
   );
   assert.throws(() => parseDaily("date,steps\n2025-02-29,15"));
   assert.throws(() => parseDaily("date,sleep\n2025-01-01,31"));
+  assert.deepEqual(parseDaily('date,steps,sleep_hours\n2025-02-01,"8,000",7.5'), [
+    { day: "2025-02-01", steps: 8000, sleep: 7.5 },
+  ]);
+  assert.throws(() => parseDaily("date,steps,sleep_hours\n2025-02-01,8,000,7.5"));
+  assert.throws(() => parseDaily('date,steps\n2025-02-01,"8,000'));
 });
 test("Plate pairs, strength estimates and deload counts", () => {
   assert.deepEqual(plates(100, 20), { each: [25, 15], left: 0 });

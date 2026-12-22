@@ -7,7 +7,12 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import compact from "../../../.generated/compact.dat?raw";
 import { color, type State } from "../../domain/engine";
 import { Map2D } from "./Map2D";
-import { describe, muscleLabel } from "./regions.ts";
+import {
+  backMuscles,
+  describe,
+  muscleLabel,
+  type MuscleSelection,
+} from "./regions.ts";
 
 function load(packed: string) {
   const split = packed.indexOf("\n");
@@ -68,14 +73,15 @@ export function Anatomy({
   state,
   heat = false,
   focus,
-
+  selection,
   pick,
 }: {
   state: State;
   heat?: boolean;
   focus?: Record<string, number>;
 
-  pick: (m: string) => void;
+  selection?: MuscleSelection;
+  pick: (selection?: MuscleSelection) => void;
 }) {
   const tip = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null),
@@ -86,6 +92,10 @@ export function Anatomy({
 
   data.current = { state, pick, heat, focus };
   const request = useRef(() => {});
+  const focusRegion = useRef((_selection?: MuscleSelection) => {});
+  const selectionRef = useRef(selection);
+  selectionRef.current = selection;
+  useEffect(() => focusRegion.current(selection), [selection]);
   useEffect(() => {
     request.current();
   }, [state, heat, focus]);
@@ -151,7 +161,12 @@ export function Anatomy({
     // A neutral palette keeps attention on the selected group and recovery colors.
     const original = colors.array.slice();
     for (let i = 0; i < original.length; i += 3) {
-      const gray = 28 + 0.55 * (original[i] * 0.21 + original[i + 1] * 0.72 + original[i + 2] * 0.07);
+      const gray =
+        28 +
+        0.55 *
+          (original[i] * 0.21 +
+            original[i + 1] * 0.72 +
+            original[i + 2] * 0.07);
       original[i] = gray;
       original[i + 1] = gray;
       original[i + 2] = gray;
@@ -173,12 +188,23 @@ export function Anatomy({
       cursor = end;
     }
     const inverse = new T.Matrix4();
+    const bounds = new Map<string, T.Box3>();
     // Picking only needs the parent transform. Keep the hundreds of small meshes
     // outside the render tree and transform the ray once into model space.
     for (const part of parts) {
       part.updateMatrixWorld();
       part.geometry.computeBoundingBox();
       part.geometry.computeBoundingSphere();
+      const { region, side } = part.userData;
+      if (region) {
+        const box = part.geometry
+          .boundingBox!.clone()
+          .applyMatrix4(part.matrixWorld);
+        for (const key of side ? [region, region + side] : [region]) {
+          if (!bounds.has(key)) bounds.set(key, new T.Box3());
+          bounds.get(key)!.union(box);
+        }
+      }
     }
     group.add(surface);
     let highlighted = "";
@@ -278,7 +304,10 @@ export function Anatomy({
       );
 
       ray.ray.applyMatrix4(inverse.copy(group.matrixWorld).invert());
-      return (ray.intersectObjects(parts, false)[0]?.object.userData.region || "") as string;
+      const part = ray.intersectObjects(parts, false)[0]?.object;
+      return part?.userData.region
+        ? (part.userData as MuscleSelection)
+        : undefined;
     }
 
     let yaw = 0,
@@ -293,7 +322,46 @@ export function Anatomy({
 
     const fingers = new Map<number, [number, number]>();
 
-    let timer = 0;
+    const selectedBounds = new T.Box3();
+    const centered = new T.Vector3();
+    const size = new T.Vector3();
+    const rotation = new T.Matrix4();
+    focusRegion.current = (selected) => {
+      over = "";
+      hoverEvent = null;
+      label("");
+      const box =
+        selected &&
+        (bounds.get(selected.region + (selected.side || "")) ||
+          bounds.get(selected.region));
+      if (!box || !selected) {
+        yaw = Math.round(yaw / (2 * Math.PI)) * 2 * Math.PI;
+        pitch = x = y = 0;
+        zoom = 1;
+      } else {
+        let facing = backMuscles.has(selected.region) ? Math.PI : 0;
+        if (selected.region === "abductors" || selected.region === "adductors")
+          facing = selected.side === "Right" ? -0.55 : 0.55;
+        yaw = facing + Math.round((yaw - facing) / (2 * Math.PI)) * 2 * Math.PI;
+        pitch = 0;
+        selectedBounds.copy(box).applyMatrix4(rotation.makeRotationY(yaw));
+        selectedBounds.getCenter(centered);
+        selectedBounds.getSize(size);
+        x = centered.x;
+        y = centered.y;
+        const width =
+          (2 * cam.right * el.clientWidth) / Math.max(canvas.clientWidth, 1);
+        const height =
+          (2 * cam.top * el.clientHeight) / Math.max(canvas.clientHeight, 1);
+        zoom = T.MathUtils.clamp(
+          Math.min(width / (size.x + 13), height / (size.y + 18)),
+          1.45,
+          4.6,
+        );
+      }
+      schedule();
+    };
+    if (selectionRef.current) focusRegion.current(selectionRef.current);
 
     function clampView() {
       const span = 1 - 1 / zoom;
@@ -317,7 +385,7 @@ export function Anatomy({
     }
 
     const reset = () => {
-      window.clearTimeout(timer);
+      if (selectionRef.current) data.current.pick(undefined);
       yaw = pitch = x = y = 0;
       zoom = 1;
       over = "";
@@ -350,7 +418,6 @@ export function Anatomy({
     canvas.ondblclick = reset;
 
     canvas.onpointerdown = (e) => {
-      window.clearTimeout(timer);
       over = "";
       label("");
       hoverEvent = null;
@@ -481,27 +548,18 @@ export function Anatomy({
           tapY = e.clientY;
         }
         const region = hit(e);
-        if (region)
-          timer = window.setTimeout(
-            () => {
-              over = "";
-              label("");
-              schedule();
-              data.current.pick(region);
-            },
-            e.pointerType === "touch" ? 310 : 260,
-          );
+        if (region) data.current.pick(region);
       }
     };
 
-    let paintKey = "";
+    let painted: typeof data.current | undefined;
     function draw(t: number) {
       frame = 0;
       if (!visible || document.hidden || !el.clientWidth) return;
       if (hoverEvent) {
         const e = hoverEvent;
         hoverEvent = null;
-        over = hit(e);
+        over = hit(e)?.region || "";
         positionTip(e);
         canvas.style.cursor = over ? "pointer" : "grab";
         label(over);
@@ -510,7 +568,7 @@ export function Anatomy({
       if (
         mobileGPU &&
         !adaptive &&
-        drag !== null &&
+        (drag !== null || Math.abs(cam.zoom - zoom) > 0.05) &&
         dt < 180 &&
         dt > 28 &&
         ++slowFrames >= 4
@@ -523,7 +581,7 @@ export function Anatomy({
         ? 1
         : 1 -
           Math.exp(
-            -Math.min(38, Math.max(7, dt)) * (drag === null ? 0.024 : 0.052),
+            -Math.min(60, Math.max(7, dt)) * (drag === null ? 0.023 : 0.052),
           );
       function step(a: number, b: number) {
         if (Math.abs(a - b) < 0.0006) return b;
@@ -532,8 +590,11 @@ export function Anatomy({
       }
       group.rotation.y = step(group.rotation.y, yaw);
       group.rotation.x = step(group.rotation.x, pitch);
-      el.classList.toggle("zoomed", zoom > 1 || Math.abs(pitch) > 0.05);
       cam.zoom = step(cam.zoom, zoom);
+      el.classList.toggle(
+        "zoomed",
+        cam.zoom > 1.01 || Math.abs(group.rotation.x) > 0.05,
+      );
       cam.position.x = step(cam.position.x, x);
       cam.position.y = step(cam.position.y, y);
       if (adaptive && drag === null && !frame) {
@@ -543,33 +604,26 @@ export function Anatomy({
       }
       cam.updateProjectionMatrix();
 
-      const heatKey = data.current.focus
-        ? JSON.stringify(data.current.focus)
-        : data.current.heat
-          ? data.current.state
-              .map((s) =>
-                s.last
-                  ? [s.pct, s.sides?.Left.pct, s.sides?.Right.pct].join("/")
-                  : "",
-              )
-              .join(",")
-          : "off";
-      if (paintKey !== heatKey) {
-        paintKey = heatKey;
+      const { state, heat, focus } = data.current;
+      if (
+        painted?.state !== state ||
+        painted.heat !== heat ||
+        painted.focus !== focus
+      ) {
+        painted = data.current;
         colors.array.set(original);
-        if (data.current.heat || data.current.focus)
+        const groups = new Map(state.map((region) => [region.name, region]));
+        if (heat || focus)
           for (const part of parts) {
-            const group = data.current.state.find(
-              (s) => s.name === part.userData.region,
-            );
+            const group = groups.get(part.userData.region);
             const region = group?.sides?.[part.userData.side] || group;
-            if (!region || (!region.last && !data.current.focus)) continue;
+            if (!region || (!region.last && !focus)) continue;
             const [start, end] = ranges.get(part.name)!;
             const c = new T.Color(
-              data.current.focus
-                ? data.current.focus[region.name] === 1
+              focus
+                ? focus[region.name] === 1
                   ? "#bffa39"
-                  : data.current.focus[region.name]
+                  : focus[region.name]
                     ? "#84c9ff"
                     : "#686e69"
                 : region.pct >= 95
@@ -583,20 +637,21 @@ export function Anatomy({
         colors.needsUpdate = true;
         highlighted = "";
       }
-      if (highlighted !== over) {
+      const emphasis = over || selectionRef.current?.region || "";
+      if (highlighted !== emphasis) {
         for (const [start, end] of regionRanges.get(highlighted) ?? []) {
           colors.array.set(base.subarray(start * 3, end * 3), start * 3);
           colors.addUpdateRange(start * 3, (end - start) * 3);
         }
-        if (over) {
+        if (emphasis) {
           const tint = new T.Color("#c2fc36");
-          for (const [start, end] of regionRanges.get(over) ?? []) {
+          for (const [start, end] of regionRanges.get(emphasis) ?? []) {
             for (let k = start; k < end; k++)
               colors.setXYZ(k, tint.r, tint.g, tint.b);
             colors.addUpdateRange(start * 3, (end - start) * 3);
           }
         }
-        highlighted = over;
+        highlighted = emphasis;
         colors.needsUpdate = true;
       }
       renderer.render(scene, cam);
@@ -605,12 +660,11 @@ export function Anatomy({
     schedule();
 
     return () => {
-      window.clearTimeout(timer);
-
       cancelAnimationFrame(frame);
 
       disposed = true;
       request.current = () => {};
+      focusRegion.current = () => {};
       io.disconnect();
       document.removeEventListener("visibilitychange", visibility);
       canvas.removeEventListener("webglcontextlost", lost);
@@ -633,18 +687,22 @@ export function Anatomy({
       <div className="viewport" ref={host}>
         {flat && (
           <div className="flatView">
-            <Map2D state={state} weights={focus} heat={heat} onPick={pick} />
+            <Map2D
+              state={state}
+              weights={focus}
+              heat={heat}
+              selection={selection}
+              onPick={pick}
+            />
           </div>
         )}
         <div role="tooltip" className="muscleTip" hidden={!hover} ref={tip}>
           <strong>{muscleLabel(hover)}</strong>
-          {focus ? (
-            focus[hover] > 0 && (
-              <span>{focus[hover] === 1 ? "Primary" : "Assisting"}</span>
-            )
-          ) : (
-            !!score?.last && <span>{score.pct}% estimated recovery</span>
-          )}
+          {focus
+            ? focus[hover] > 0 && (
+                <span>{focus[hover] === 1 ? "Primary" : "Assisting"}</span>
+              )
+            : !!score?.last && <span>{score.pct}% estimated recovery</span>}
         </div>
       </div>
     </div>

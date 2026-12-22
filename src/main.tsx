@@ -1,3 +1,4 @@
+import "./styles/dropdown.css";
 import "@fontsource/barlow-condensed/latin-600.css";
 import "./styles/base.css";
 import "./styles/theme.css";

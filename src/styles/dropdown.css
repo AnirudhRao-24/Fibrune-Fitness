@@ -1,0 +1,91 @@
+.dropdown {
+  display: inline-block;
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.dropdown > .dropdownNative {
+  position: absolute;
+  inset: auto auto 0 0;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  opacity: 0;
+  pointer-events: none;
+  padding: 0;
+  margin: 0;
+}
+.dropdown > .dropdownTrigger {
+  width: 100%;
+  min-height: 44px;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  text-transform: none;
+  padding: 10px 12px;
+  border: 1px solid #3c493d;
+  border-radius: 9px;
+  background: #202620;
+  color: #eef3e9;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 520;
+}
+.dropdownTrigger > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dropdownTrigger > svg {
+  color: #b9d29d;
+}
+.dropdown > .dropdownTrigger:is(:hover, [aria-expanded="true"]) {
+  border-color: #8baf6d;
+  background: #293428;
+  color: #fff;
+}
+.formGrid label > .dropdown,
+.dialog label > .dropdown {
+  display: block;
+  margin-top: 8px;
+}
+.dropdownMenu {
+  position: fixed;
+  z-index: 5000;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  border: 1px solid #53614e;
+  border-radius: 11px;
+  background: #1e251f;
+  box-shadow: 0 14px 34px #0009;
+  touch-action: pan-y;
+}
+.dropdownMenu > button {
+  display: flex;
+  width: 100%;
+  min-height: 42px;
+  justify-content: space-between;
+  text-align: left;
+  text-transform: none;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: #e7eee2;
+  padding: 9px;
+}
+.dropdownMenu > button[aria-selected="true"] {
+  color: var(--lime);
+}
+.dropdownMenu > button:is(:hover, [data-active="true"]) {
+  background: #364432;
+  color: #efffdf;
+}
+@media (pointer: coarse) {
+  .dropdown > .dropdownTrigger,
+  .dropdownMenu > button {
+    min-height: 46px;
+  }
+}

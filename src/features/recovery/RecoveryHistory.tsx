@@ -1,9 +1,11 @@
+import { Dropdown } from "../../components/Dropdown";
 import { useState } from "react";
 import { type PanelProps as Props } from "../../app/panelTypes";
 import { Bar, Line } from "../../components/charts";
 import { H, muscles } from "../../domain/engine";
 import { effective, fit, forecast } from "../../domain/planning";
 import { round } from "../../shared/format";
+import { muscleLabel } from "../body/regions";
 
 export function RecoveryHistory({ d, time, lib, save }: Props) {
   const [name, select] = useState(""),
@@ -45,7 +47,7 @@ export function RecoveryHistory({ d, time, lib, save }: Props) {
     <>
       <label>
         Muscle group
-        <select
+        <Dropdown
           value={m}
           onChange={(e) => {
             select(e.target.value);
@@ -53,9 +55,9 @@ export function RecoveryHistory({ d, time, lib, save }: Props) {
           }}
         >
           {trained.map((x) => (
-            <option key={x}>{x}</option>
+            <option key={x} value={x}>{muscleLabel(x)}</option>
           ))}
-        </select>
+        </Dropdown>
       </label>
       <h3>
         {result.active ? "Personal timing active" : "Using personal baseline"} ·{" "}
@@ -82,14 +84,14 @@ export function RecoveryHistory({ d, time, lib, save }: Props) {
       )}
       <label>
         Workout
-        <select value={at} onChange={(e) => setPick(+e.target.value)}>
+        <Dropdown value={at} onChange={(e) => setPick(+e.target.value)}>
           {sessions.map((w) => (
             <option key={w.at} value={w.at}>
               {new Date(w.at).toLocaleString()}{" "}
               {samples.some((x) => x.at === w.at) ? "· saved" : ""}
             </option>
           ))}
-        </select>
+        </Dropdown>
       </label>
       {limit - at >= H && base > 0 ? (
         <form

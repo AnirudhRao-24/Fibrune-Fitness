@@ -2,6 +2,7 @@ import {
   type Exercise,
   type Item,
   type Workout,
+  H,
   food,
   muscles,
   total,
@@ -40,12 +41,19 @@ export function volume(log: Workout[], lib: Exercise[], at: number) {
     muscles.map((m) => [m, 0]),
   );
   for (const w of log)
-    if (w.at <= at && day(w.at) >= day(at, -6))
+    if (w.at <= at && w.at > at - 168 * H)
       for (const s of w.sets) {
         const ex = lib.find((e) => e.name === s.name);
         for (const m of ex?.primaryMuscles || []) counts[m]++;
       }
   return counts;
+}
+export function logTime(date: string, original = Date.now()) {
+  const [year, month, dayOfMonth] = date.split("-").map(Number);
+  const timestamp = new Date(original);
+  timestamp.setFullYear(year, month - 1, dayOfMonth);
+  const at = timestamp.getTime();
+  return day(at) === date && at <= Date.now() ? at : undefined;
 }
 export function previous(log: Workout[], name: string) {
   const session = [...log]

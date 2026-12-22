@@ -13,11 +13,26 @@ import {
   Weight,
 } from "lucide-react";
 import { Sculpture } from "../../components/Sculpture";
-import { hasTargets, targets, total } from "../../domain/engine";
+import { hasTargets, recoveryLabel, targets, total } from "../../domain/engine";
 import { day } from "../../domain/tracking";
 import { f, type JournalProps as Props, storeEntry } from "./entries";
+import { muscleLabel } from "../body/regions";
+import {
+  formatMeasurement,
+  weightFactor,
+  weightUnit,
+} from "../../shared/format";
 
-export function Today({ d, save, time, state, open, navigate }: Props) {
+export function Today({
+  d,
+  save,
+  time,
+  state,
+  open,
+  navigate,
+  profile,
+  startPlan,
+}: Props) {
   const today = day(time),
     entry = d.entries?.find((e) => e.day === today),
     logs = d.log.filter((w) => day(w.at) >= day(time, -6) && w.at <= time);
@@ -33,6 +48,66 @@ export function Today({ d, save, time, state, open, navigate }: Props) {
     tired = state.filter((s) => s.pct < 95).sort((a, b) => a.pct - b.pct);
   const w = d.log.at(-1),
     water = entry?.water || 0;
+  const plan = d.plans?.[today];
+  const weight = (value: number) =>
+    formatMeasurement(value * weightFactor(d.p.units)) +
+    " " +
+    weightUnit(d.p.units);
+  const weights = (d.entries || []).filter((item) => item.weight != null);
+  const waist = (d.entries || [])
+    .filter((item) => item.waist != null)
+    .at(-1)?.waist;
+  const lastWeight = weights.at(-1)?.weight;
+  const previousWeight = weights.at(-2)?.weight;
+  const topLoad = Math.max(0, ...(w?.sets.map((set) => set.kg) ?? []));
+  const goalSummary: Record<string, [string, string, string]> = {
+    Hypertrophy: [
+      "Build muscle",
+      logs.reduce((sum, workout) => sum + workout.sets.length, 0) +
+        " sets in 7 calendar days",
+      topLoad
+        ? "Latest session top load " + weight(topLoad)
+        : "Log a lift to track load progression",
+    ],
+    Strength: [
+      "Get stronger",
+      topLoad
+        ? "Latest session top load " + weight(topLoad)
+        : "Log a lift to track strength",
+      "Open Strength in Progress for exercise-specific records",
+    ],
+    "Fat loss": [
+      "Fat loss",
+      lastWeight == null
+        ? "Log a weight check-in to see your trend"
+        : "Latest weight " + weight(lastWeight),
+      previousWeight != null && lastWeight != null
+        ? "Change from previous check-in " + weight(lastWeight - previousWeight)
+        : fmtCalories(),
+    ],
+    "General fitness": [
+      "General fitness",
+      logs.length + " workouts in 7 calendar days",
+      entry?.steps == null
+        ? "Add a steps check-in to track activity"
+        : f(entry.steps) + " steps today",
+    ],
+    Recomposition: [
+      "Build muscle and lose fat",
+      waist == null
+        ? "Add a waist check-in to track measurements"
+        : "Latest waist " +
+          formatMeasurement(d.p.units === "Imperial" ? waist / 2.54 : waist) +
+          (d.p.units === "Imperial" ? " in" : " cm"),
+      topLoad ? "Latest session top load " + weight(topLoad) : fmtCalories(),
+    ],
+  };
+  function fmtCalories() {
+    return target.kcal > 0
+      ? f(food.kcal) + " of " + f(target.kcal) + " kcal today"
+      : f(food.kcal) + " kcal logged today";
+  }
+  const goal = goalSummary[d.p.goal];
   return (
     <div className="daily">
       {!trained.length ? (
@@ -79,7 +154,7 @@ export function Today({ d, save, time, state, open, navigate }: Props) {
                 ? "Estimated at 95% or higher · " +
                   ready
                     .slice(0, 5)
-                    .map((s) => s.name)
+                    .map((s) => muscleLabel(s.name))
                     .join(", ") +
                   (ready.length > 5
                     ? " and " + (ready.length - 5) + " more"
@@ -94,7 +169,7 @@ export function Today({ d, save, time, state, open, navigate }: Props) {
       )}
       <article className="week">
         <h2>
-          <CalendarDays /> Last 7 days <small>{logs.length} sessions</small>
+          <CalendarDays /> 7 calendar days <small>{logs.length} sessions</small>
         </h2>
         <div>
           {Array.from({ length: 7 }, (_, i) => {
@@ -122,8 +197,18 @@ export function Today({ d, save, time, state, open, navigate }: Props) {
             ? "Latest · " + w.sets[0].name + " · " + w.sets.length + " sets"
             : "Start your first workout"}
         </p>
-        <button className="primary" onClick={() => navigate(1)}>
-          <Dumbbell /> {d.live ? "Resume workout" : "Log workout"}
+        <button
+          className="primary"
+          onClick={() =>
+            !d.live && plan?.moves.length ? startPlan() : navigate(1)
+          }
+        >
+          <Dumbbell />{" "}
+          {d.live
+            ? "Resume workout"
+            : plan?.moves.length
+              ? "Start today’s workout"
+              : "Log workout"}
           <ArrowRight />
         </button>
       </article>
@@ -139,21 +224,26 @@ export function Today({ d, save, time, state, open, navigate }: Props) {
             <span>{k === "kcal" ? "Calories" : k}</span>
             <b>
               {f(food[k])}
-              {hasTargets(d.p) && <> / {f(target[k])}</>}{" "}
+              {target[k] > 0 && <> / {f(target[k])}</>}{" "}
               {k === "kcal" ? "kcal" : "g"}
             </b>
             {target[k] > 0 && <progress value={food[k]} max={target[k]} />}
           </div>
         ))}
-        {hasTargets(d.p) ? (
+        {target.kcal > 0 && (
           <p>
             {f(Math.abs(target.kcal - food.kcal))} kcal{" "}
-            {food.kcal > target.kcal ? "over target" : "remaining"} ·{" "}
-            {f(Math.max(0, target.protein - food.protein))} g protein left
+            {food.kcal > target.kcal ? "over target" : "remaining"}
+            {target.protein > 0 &&
+              " · " +
+                f(Math.max(0, target.protein - food.protein)) +
+                " g protein left"}
           </p>
-        ) : (
-          <button className="link" onClick={() => navigate(5)}>
-            Set personal targets <ArrowRight />
+        )}
+        {!hasTargets(d.p) && (
+          <button className="link" onClick={() => profile(!!target.kcal)}>
+            {target.kcal > 0 ? "Set macro targets" : "Set calorie estimate"}{" "}
+            <ArrowRight />
           </button>
         )}
       </article>
@@ -168,7 +258,14 @@ export function Today({ d, save, time, state, open, navigate }: Props) {
           {[
             [Moon, "Sleep", entry?.sleep, "h"],
             [Footprints, "Steps", entry?.steps, ""],
-            [Weight, "Weight", entry?.weight, "kg"],
+            [
+              Weight,
+              "Weight",
+              entry?.weight == null
+                ? undefined
+                : formatMeasurement(entry.weight * weightFactor(d.p.units)),
+              weightUnit(d.p.units),
+            ],
             [Droplets, "Water", water, "ml"],
           ].map(([Icon, title, value, unit]: any) => (
             <div key={title}>
@@ -205,13 +302,23 @@ export function Today({ d, save, time, state, open, navigate }: Props) {
             {tired.length ? (
               tired.map((s) => (
                 <button key={s.name} onClick={() => open(s.name)}>
-                  {s.name} <b>{s.pct}%</b>
+                  {muscleLabel(s.name)} <b>{recoveryLabel(s)}</b>
                 </button>
               ))
             ) : (
               <p>All tracked groups are estimated at 95% or higher.</p>
             )}
           </div>
+        </article>
+      )}
+      {goal && (
+        <article className="span">
+          <h2>{goal[0]}</h2>
+          <p>{goal[1]}</p>
+          <p>{goal[2]}</p>
+          <button className="link" onClick={() => navigate(4)}>
+            View progress <ArrowRight />
+          </button>
         </article>
       )}
     </div>

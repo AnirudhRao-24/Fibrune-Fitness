@@ -1,3 +1,4 @@
+import { Dropdown } from "../../components/Dropdown";
 import { ArrowLeftRight, Plus, ScanLine, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { type PanelProps as Props } from "../../app/panelTypes";
@@ -18,6 +19,7 @@ import {
 import { day, previous } from "../../domain/tracking";
 import { print } from "../../shared/format";
 import { Map2D } from "../body/Map2D";
+import { muscleLabel, muscleSearchText } from "../body/regions";
 
 export function WeeklyPlanner({
   d,
@@ -71,7 +73,7 @@ export function WeeklyPlanner({
       (!selected ||
         (e.name !== selected.name &&
           e.primaryMuscles.some((m) => selected.primaryMuscles.includes(m)))) &&
-      (e.name + " " + e.primaryMuscles.join(" "))
+      (e.name + " " + muscleSearchText(e.primaryMuscles))
         .toLowerCase()
         .includes(q.trim().toLowerCase()),
   );
@@ -83,7 +85,7 @@ export function WeeklyPlanner({
       return Array.from({ length: count(m, plan) }, (_, i) => ({
         name: m.name,
         kg: prior[i]?.kg ?? 0,
-        reps: 0,
+        reps: prior[i]?.reps ?? prior.at(-1)?.reps ?? 0,
         rpe: 0,
       }));
     });
@@ -115,7 +117,7 @@ export function WeeklyPlanner({
   return (
     <>
       <div className="sRow">
-        <select
+        <Dropdown
           aria-label="Weekly split"
           value={split}
           onChange={(e) => choose(e.target.value)}
@@ -124,7 +126,7 @@ export function WeeklyPlanner({
           {Object.keys(splits).map((s) => (
             <option key={s}>{s}</option>
           ))}
-        </select>
+        </Dropdown>
         <button disabled={!split} onClick={() => apply(false)}>
           Apply week
         </button>
@@ -180,7 +182,7 @@ export function WeeklyPlanner({
             </div>
             {muscles.map((m, j) => (
               <div key={m}>
-                <span>{m}</span>
+                <span>{muscleLabel(m)}</span>
                 {week.map((w, i) => (
                   <button
                     key={i}
@@ -212,7 +214,7 @@ export function WeeklyPlanner({
             <h3>
               {index ? print(mealDay(time, index)) : "Today"} · {plan.title}
             </h3>
-            <select
+            <Dropdown
               aria-label="Session type"
               value=""
               onChange={(e) => {
@@ -227,12 +229,12 @@ export function WeeklyPlanner({
               {[...Object.keys(routines), "Rest"].map((x) => (
                 <option key={x}>{x}</option>
               ))}
-            </select>
+            </Dropdown>
           </div>
           {moves.map((m, i) => (
             <div className="sRow movement" key={i}>
               <strong>{m.name}</strong>
-              <select
+              <Dropdown
                 aria-label={"Sets for " + m.name}
                 value={m.count}
                 onChange={(e) =>
@@ -251,7 +253,7 @@ export function WeeklyPlanner({
                       : n + 1 + (n ? " sets" : " set")}
                   </option>
                 ))}
-              </select>
+              </Dropdown>
               <button
                 aria-label={"Swap " + m.name}
                 onClick={() => {
@@ -287,7 +289,7 @@ export function WeeklyPlanner({
               value={q}
               onChange={(e) => search(e.target.value)}
             />
-            <select
+            <Dropdown
               aria-label="Equipment"
               value={gear}
               onChange={(e) => equip(e.target.value)}
@@ -305,7 +307,7 @@ export function WeeklyPlanner({
                       : g}
                 </option>
               ))}
-            </select>
+            </Dropdown>
           </div>
           {(q || selected) && (
             <div className="pickList">
@@ -377,7 +379,7 @@ export function WeeklyPlanner({
                             s.name
                           ],
                       )
-                      .map((s) => s.name)
+                      .map((s) => muscleLabel(s.name))
                       .join(", ")}
                   </p>
                 )}
@@ -390,7 +392,7 @@ export function WeeklyPlanner({
                 return (
                   <div className="sRow group" key={s.name}>
                     <span>
-                      {s.name}
+                      {muscleLabel(s.name)}
                       <small>
                         {weights[s.name] === 1 ? "Primary" : "Assisting"} ·{" "}
                         {rows.reduce((n, x) => n + x.sets, 0)} sets

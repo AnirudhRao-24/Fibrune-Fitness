@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { day } from "../domain/tracking";
+import { day, previous } from "../domain/tracking";
 import { base, init, seed, type Data } from "./data";
 
 import {
@@ -20,8 +20,9 @@ import {
   effective as sessions,
 } from "../domain/planning";
 import { cleanLegacy } from "../storage/legacy";
-import { Account } from "../storage/vault";
+import { Account, type RecordSet } from "../storage/vault";
 import { useMotion } from "./navigation";
+import { weightFactor } from "../shared/format";
 
 export function useWorkspace({
   account,
@@ -32,40 +33,36 @@ export function useWorkspace({
 }) {
   const [mealSearch, searchMeals] = useState(""),
     [error, warning] = useState("");
-  const [d, update] = useState<Data>(() =>
-      account.record?.data
+  const [journal, update] = useState<RecordSet>(() => ({
+      data: account.record?.data
         ? cleanLegacy(account.record.data)
         : {
             ...init(),
             p: { ...base, name: account.name },
           },
-    ),
+      draft: account.record?.draft ?? [],
+    })),
     [time, tick] = useState(Date.now),
     [tab, go] = useState(3),
     [heat, setHeat] = useState(true),
     [offset, shift] = useState(0),
     [focus, showMovement] = useState<Exercise>(),
     [modal, open] = useState(""),
-    [sets, change] = useState<SetLog[]>(account.record?.draft ?? []),
-    [items, plate] = useState<Item[]>([]),
     [search, find] = useState(""),
     [pinned, pinFilter] = useState(false),
-    [meal, title] = useState(""),
     [filter, limit] = useState("All equipment"),
-    [notice, tell] = useState("");
+    [notice, tell] = useState(""),
+    [pending, setPending] = useState(false),
+    [profileSection, setProfileSection] = useState(0);
+  const current = React.useRef(journal);
+  const saveRevision = React.useRef(0);
+  const confirmation = React.useRef("");
+  const { data: d, draft: sets } = journal;
+  const { items, name: meal } = d.mealDraft ?? { items: [], name: "" };
   useEffect(() => {
     const id = setInterval(() => tick(Date.now()), 30000);
     return () => clearInterval(id);
   }, []);
-  useEffect(() => {
-    if (account.record?.data === d && account.record.draft === sets) return;
-    account
-      .save({ data: d, draft: sets })
-      .then(() => warning(""))
-      .catch((e) =>
-        warning("Not saved. " + e.message + " Export a backup before leaving."),
-      );
-  }, [d, sets, account]);
   useEffect(() => {
     if (!d.live || !d.restEnd || d.restEnd <= Date.now()) return;
     const id = setTimeout(() => {
@@ -113,11 +110,61 @@ export function useWorkspace({
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
-  function save(x: Partial<Data>) {
-    const next = { ...d, ...x };
-
+  async function save(
+    patch: Partial<Data>,
+    success?: string,
+    draft = current.current.draft,
+  ) {
+    const next = { data: { ...current.current.data, ...patch }, draft };
+    const revision = ++saveRevision.current;
+    if (success) confirmation.current = success;
+    current.current = next;
     update(next);
     tick(Date.now());
+    tell("");
+    warning("");
+    setPending(true);
+    try {
+      await account.save(next);
+      if (revision === saveRevision.current && confirmation.current) {
+        tell(confirmation.current);
+        confirmation.current = "";
+      }
+      return true;
+    } catch (cause) {
+      if (revision === saveRevision.current) {
+        confirmation.current = "";
+        warning(
+          "Not saved. " +
+            (cause instanceof Error
+              ? cause.message
+              : "Storage is unavailable.") +
+            " You can still export your changes.",
+        );
+      }
+      return false;
+    } finally {
+      if (revision === saveRevision.current) setPending(false);
+    }
+  }
+  function change(draft: SetLog[]) {
+    void save({}, undefined, draft);
+  }
+  function editMealDraft(patch: Partial<NonNullable<Data["mealDraft"]>>) {
+    void save({
+      mealDraft: {
+        items: [],
+        name: "",
+        ...current.current.data.mealDraft,
+        ...patch,
+      },
+    });
+  }
+  function plate(items: Item[]) {
+    editMealDraft({ items });
+  }
+  function title(name: string) {
+    editMealDraft({ name });
   }
   const { p, log, meals } = d,
     lib = React.useMemo(() => [...d.custom, ...seed], [d.custom]),
@@ -151,14 +198,16 @@ export function useWorkspace({
     ),
     intake = total(today.flatMap((m) => m.items)),
     target = targets(p),
-    factor = p.units == "Metric" ? 1 : 2.20462;
-  function profile() {
+    factor = weightFactor(p.units);
+  function profile(nutrition = false) {
     navigate(5);
+    setProfileSection(nutrition ? 2 : 0);
   }
   function navigate(i: number) {
     showMovement(undefined);
     shift(0);
     go(i);
+    if (i === 5) setProfileSection(0);
     open("");
     tell("");
     window.scrollTo(0, 0);
@@ -168,12 +217,15 @@ export function useWorkspace({
     showMovement(ex);
   }
   function add(name: string) {
+    const session = previous(log, name);
+    const index = sets.filter((set) => set.name === name).length;
+    const prior = session[index] || session.at(-1);
     change([
       ...sets,
       {
         name,
-        reps: 0,
-        kg: 0,
+        reps: prior?.reps ?? 0,
+        kg: prior?.kg ?? 0,
         rpe: 0,
         done: false,
       },
@@ -187,7 +239,39 @@ export function useWorkspace({
     if (tab === 0) preload(true);
   }, [tab]);
   useMotion(tab, modal);
-  const props = { d, save, time, state, lib, navigate, open };
+  function startPlan(date = day(time)) {
+    const plan = d.plans?.[date];
+    if (!plan?.moves.length) return;
+    if (sets.length || d.live) {
+      navigate(1);
+      return;
+    }
+    const planned = plan.moves.flatMap((move) => {
+      const recent = previous(log, move.name);
+      return Array.from(
+        { length: plan.light ? Math.ceil(move.count / 2) : move.count },
+        (_, i) => ({
+          name: move.name,
+          kg: recent[i]?.kg ?? recent.at(-1)?.kg ?? 0,
+          reps: recent[i]?.reps ?? recent.at(-1)?.reps ?? 0,
+          rpe: 0,
+        }),
+      );
+    });
+    navigate(1);
+    void save({ live: Date.now(), restEnd: 0 }, undefined, planned);
+  }
+  const props = {
+    d,
+    save,
+    time,
+    state,
+    lib,
+    navigate,
+    open,
+    profile,
+    startPlan,
+  };
   const finishSets = d.live ? sets.filter((s) => s.done) : sets;
   const favorites = d.favorites || [];
   const [undo, setUndo] = useState<{
@@ -200,7 +284,13 @@ export function useWorkspace({
       save({ log: log.filter((w) => w !== item) });
     } else {
       setUndo({ item, index: meals.indexOf(item) });
-      save({ meals: meals.filter((m) => m !== item) });
+      save({
+        meals: meals.filter((m) => m !== item),
+        mealDraft:
+          d.mealDraft?.editingAt === item.at
+            ? { ...d.mealDraft, editingAt: undefined }
+            : d.mealDraft,
+      });
     }
   }
   useEffect(() => {
@@ -267,6 +357,10 @@ export function useWorkspace({
     target,
     factor,
     profile,
+    profileSection,
+    pending,
+    editMealDraft,
+    startPlan,
     navigate,
     preview,
     add,

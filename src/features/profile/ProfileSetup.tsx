@@ -1,3 +1,4 @@
+import { Dropdown } from "../../components/Dropdown";
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import logo from "../../../assets/branding/icon-192.png";
@@ -113,7 +114,7 @@ export function ProfileSetup({
               <div className="formGrid">
                 <label>
                   Training goal
-                  <select
+                  <Dropdown
                     value={draft.goal}
                     onChange={(event) => patch({ goal: event.target.value })}
                   >
@@ -123,11 +124,11 @@ export function ProfileSetup({
                         {goalLabels[goal] || goal}
                       </option>
                     ))}
-                  </select>
+                  </Dropdown>
                 </label>
                 <label>
                   Training experience
-                  <select
+                  <Dropdown
                     value={draft.experience}
                     onChange={(event) =>
                       patch({ experience: event.target.value })
@@ -137,7 +138,7 @@ export function ProfileSetup({
                     <option>Beginner</option>
                     <option>Intermediate</option>
                     <option>Advanced</option>
-                  </select>
+                  </Dropdown>
                 </label>
                 <label>
                   Usual sleep (hours)
@@ -159,14 +160,14 @@ export function ProfileSetup({
                 </label>
                 <label>
                   Sex for calorie estimates
-                  <select
+                  <Dropdown
                     value={draft.sex}
                     onChange={(event) => patch({ sex: event.target.value })}
                   >
                     <option value="">Prefer not to say</option>
                     <option>Male</option>
                     <option>Female</option>
-                  </select>
+                  </Dropdown>
                 </label>
               </div>
             </details>

@@ -73,7 +73,7 @@ export function effective(log: Workout[], entries: Entry[], p: Profile) {
     const sleep = sleeps.get(day(w.at));
     return sleep == null
       ? w
-      : { ...w, profile: { ...(w.profile || p), sleep } };
+      : { ...w, profile: w.profile || p, recordedSleep: sleep };
   });
 }
 // Fit a regularized scale to reported time-to-normal. Evaluate chronologically
@@ -201,11 +201,59 @@ export function progress(prior: SetLog[]) {
     ? "If form is steady, try the smallest load increase."
     : "If form is steady, try one more rep at the same load.";
 }
+function csvRecords(source: string) {
+  const header = source.split(/\r?\n/, 1)[0].replace(/"(?:""|[^"])*"/g, "");
+  const delimiter = header.includes("\t")
+    ? "\t"
+    : header.includes(";")
+      ? ";"
+      : ",";
+  const records: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let quoted = false;
+  let closed = false;
+  function pushField() {
+    row.push(field.trim());
+    field = "";
+    closed = false;
+  }
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i];
+    if (quoted) {
+      if (ch !== '"') field += ch;
+      else if (source[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else {
+        quoted = false;
+        closed = true;
+      }
+    } else if (ch === delimiter) {
+      pushField();
+    } else if (ch === "\n" || ch === "\r") {
+      pushField();
+      if (row.length > 1 || row[0]) records.push(row);
+      row = [];
+      if (ch === "\r" && source[i + 1] === "\n") i++;
+    } else if (ch === '"' && !closed && !field.trim()) {
+      field = "";
+      quoted = true;
+    } else if ((!closed && ch !== '"') || (closed && ch === " ")) {
+      field += ch;
+    } else {
+      throw Error("Check the quotes in the wearable file.");
+    }
+  }
+  if (quoted) throw Error("A quoted field is missing its closing quote.");
+  pushField();
+  if (row.length > 1 || row[0]) records.push(row);
+  return records;
+}
+
 export function parseDaily(csv: string) {
-  const [header, ...lines] = csv.trim().split(/\r?\n/);
-  const cols = (s: string) =>
-    s.split(/[,;\t]/).map((x) => x.trim().replace(/^"|"$/g, ""));
-  const keys = cols(header).map((x) => x.toLowerCase().replace(/[^a-z]/g, ""));
+  const [header = [], ...lines] = csvRecords(csv.replace(/^\uFEFF/, "").trim());
+  const keys = header.map((x) => x.toLowerCase().replace(/[^a-z]/g, ""));
   const date = keys.findIndex((k) => k === "date" || k === "day");
   const fields = [
     ["steps", ["steps", "stepcount"], 200000],
@@ -225,9 +273,10 @@ export function parseDaily(csv: string) {
   if (date < 0 || !lines.length)
     throw Error("Include a date column and daily readings.");
   const rows = new Map<string, Entry>();
-  for (const line of lines.filter((x) => x.trim())) {
-    const cells = cols(line),
-      id = cells[date];
+  for (const cells of lines) {
+    if (cells.length !== keys.length)
+      throw Error("Every row must have the same columns as the header.");
+    const id = cells[date];
     if (
       !/^\d{4}-\d\d-\d\d$/.test(id) ||
       day(+new Date(id + "T12:00")) !== id ||
@@ -238,14 +287,17 @@ export function parseDaily(csv: string) {
     for (const [key, aliases, max] of fields) {
       const v = cells[keys.findIndex((k) => aliases.some((a) => a === k))];
       if (!v) continue;
+      const number = /^(?:\d+(?:\.\d+)?|\d{1,3}(?:,\d{3})+(?:\.\d+)?)$/.test(v)
+        ? Number(v.replaceAll(",", ""))
+        : NaN;
       if (
-        !Number.isFinite(+v) ||
-        +v < 0 ||
-        +v > max ||
-        (key === "steps" && !Number.isInteger(+v))
+        !Number.isFinite(number) ||
+        number < 0 ||
+        number > max ||
+        (key === "steps" && !Number.isInteger(number))
       )
         throw Error("Invalid " + key + " on " + id);
-      e[key] = +v;
+      e[key] = number;
     }
     if (Object.keys(e).length > 1) rows.set(id, e);
   }

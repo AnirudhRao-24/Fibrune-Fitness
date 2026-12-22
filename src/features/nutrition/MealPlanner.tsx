@@ -1,3 +1,4 @@
+import { Dropdown } from "../../components/Dropdown";
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import { type PanelProps as Props } from "../../app/panelTypes";
@@ -114,7 +115,7 @@ export function MealPlanner({ d, meal }: Props) {
         </small>
       )}
       <div className="sRow">
-        <select
+        <Dropdown
           aria-label="Food preference"
           value={kind}
           onChange={(e) => {
@@ -131,7 +132,7 @@ export function MealPlanner({ d, meal }: Props) {
           {["Vegetarian", "Plant-based", "All foods"].map((x) => (
             <option key={x}>{x}</option>
           ))}
-        </select>
+        </Dropdown>
         <button
           disabled={!(+goal > 0 && +goal <= 10000)}
           onClick={() => {

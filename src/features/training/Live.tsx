@@ -1,3 +1,4 @@
+import { Dropdown } from "../../components/Dropdown";
 import { Play, Timer } from "lucide-react";
 import { useEffect, useState } from "react";
 import { type Data } from "../../app/data";
@@ -56,7 +57,7 @@ export function Live({
         <div className="row">
           <label>
             Rest{" "}
-            <select
+            <Dropdown
               aria-label="Rest seconds"
               value={d.rest || 90}
               onChange={(e) => save({ rest: +e.target.value })}
@@ -66,7 +67,7 @@ export function Live({
                   {n}s
                 </option>
               ))}
-            </select>
+            </Dropdown>
           </label>
           {d.restEnd > t ? (
             <>

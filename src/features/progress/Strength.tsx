@@ -1,9 +1,10 @@
+import { Dropdown } from "../../components/Dropdown";
 import { useState } from "react";
 import { type PanelProps as Props } from "../../app/panelTypes";
 import { Bar, Line } from "../../components/charts";
 import { type SetLog } from "../../domain/engine";
 import { estimated, progress } from "../../domain/planning";
-import { print, round } from "../../shared/format";
+import { formatMeasurement, print, round, weightFactor, weightUnit } from "../../shared/format";
 
 export function Strength({ d, lib, open }: Props) {
   const [name, set] = useState(""),
@@ -35,16 +36,15 @@ export function Strength({ d, lib, open }: Props) {
       sets: w.sets.filter((s) => (s.side || "Both") === selected),
     }))
     .filter((w) => w.sets.length);
-  const imp = d.p.units === "Imperial",
-    unit = imp ? " lb" : " kg",
-    factor = imp ? 2.20462 : 1;
+  const unit = " " + weightUnit(d.p.units),
+    factor = weightFactor(d.p.units);
   const series = filtered.map((w) => ({
     ...w,
     top: Math.max(...w.sets.map((s) => s.kg)) * factor,
     max: Math.max(...w.sets.map(estimated)) * factor,
     reps: Math.max(...w.sets.map((s) => s.reps)),
   }));
-  const weighted = series.some((x) => x.top > 0),
+  const weighted = ex?.pattern !== "cardio" && series.some((x) => x.top > 0),
     canEstimate =
       weighted &&
       ex?.pattern !== "cardio" &&
@@ -57,7 +57,7 @@ export function Strength({ d, lib, open }: Props) {
   const u = weighted ? unit : ex?.pattern === "cardio" ? " min" : " reps";
   return (
     <>
-      <select
+      <Dropdown
         aria-label="Exercise"
         value={m}
         onChange={(e) => {
@@ -68,7 +68,7 @@ export function Strength({ d, lib, open }: Props) {
         {list.map((x) => (
           <option key={x}>{x}</option>
         ))}
-      </select>
+      </Dropdown>
       {split && (
         <div className="sRow">
           {["Both", "Left", "Right"].map((k) => {
@@ -135,7 +135,7 @@ export function Strength({ d, lib, open }: Props) {
       </div>
       <p>
         Personal best ·{" "}
-        {round(Math.max(...series.map((x) => (weighted ? x.top : x.reps))))}
+        {formatMeasurement(Math.max(...series.map((x) => (weighted ? x.top : x.reps))))}
         {u}
         {canEstimate
           ? " lifted. Trend uses Epley estimates for sets of 1–10 reps."

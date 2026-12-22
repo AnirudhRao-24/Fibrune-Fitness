@@ -511,3 +511,22 @@ summary {
 .viewer:has(.flatView) .bodyHint {
   display: none;
 }
+.viewer .timebar .muscleCameraCard {
+  display: flex;
+  justify-content: center;
+  pointer-events: auto;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+}
+.muscleCameraCard b { width: 100%; }
+.muscleCameraCard span { width: 100%; }
+.viewer .muscleCameraCard .link { min-height: 40px; }
+.viewer .flatView .mapStudy { overflow: hidden; }
+.viewer .flatView .mapStudy canvas { transition: transform 320ms ease-out; }
+.musclePicker .muscle[aria-pressed="true"] { border-color: var(--lime); }
+@media (max-width: 800px) {
+  .viewer { scroll-margin-top: 65px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .viewer .flatView .mapStudy canvas { transition: none; }
+}

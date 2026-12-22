@@ -44,8 +44,15 @@ const gymNames: Record<string, string> = {
 
 export const gymRegions = Object.keys(gymNames);
 
+export type MuscleSelection = { region: string; side?: string };
+export const backMuscles = new Set(["lats", "traps", "middle back", "lower back", "triceps", "glutes", "hamstrings", "calves"]);
+
 export function muscleLabel(region: string) {
   return gymNames[region] ?? region;
+}
+
+export function muscleSearchText(regions: string[]) {
+  return regions.flatMap((region) => [region, muscleLabel(region)]).join(" ");
 }
 
 export function describe(raw: string) {

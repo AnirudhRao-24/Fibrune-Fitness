@@ -214,6 +214,11 @@ export function Backup({
                     throw Error();
                 recovery(v.log, lib, v.p, Date.now(), v.rules);
                 for (const m of [...v.meals, ...v.plates]) total(m.items);
+                if (v.mealDraft) {
+                  if (typeof v.mealDraft.name !== "string" || !Array.isArray(v.mealDraft.items) ||
+                      v.mealDraft.items.some((item: { qty: number }) => !Number.isFinite(item.qty) || item.qty < 0)) throw Error();
+                  total(v.mealDraft.items.map((item: { qty: number }) => ({ ...item, qty: item.qty || 1 })));
+                }
                 if (
                   !confirm(
                     "Replace the current local profile, logs and draft with this backup?",

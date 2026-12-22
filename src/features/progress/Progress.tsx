@@ -1,6 +1,9 @@
+import { Dropdown } from "../../components/Dropdown";
 import { useState } from "react";
 import { day, volume, type Entry } from "../../domain/tracking";
-import { labels, type JournalProps as Props } from "../journal/entries";
+import { entryFactor, entryLabel, labels, type JournalProps as Props } from "../journal/entries";
+import { formatMeasurement, weightFactor, weightUnit } from "../../shared/format";
+import { muscleLabel } from "../body/regions";
 
 function Chart({ series }: { series: { day: string; value: number }[] }) {
   if (!series.length)
@@ -14,10 +17,10 @@ function Chart({ series }: { series: { day: string; value: number }[] }) {
   return (
     <>
       <div className="metric">
-        {+values.at(-1)!.toFixed(2)}{" "}
+        {formatMeasurement(values.at(-1)!)}{" "}
         <small>
           {series.length > 1
-            ? "Change " + +(values.at(-1)! - values[0]).toFixed(2)
+            ? "Change " + formatMeasurement(values.at(-1)! - values[0])
             : "First entry"}
         </small>
       </div>
@@ -44,7 +47,7 @@ function Chart({ series }: { series: { day: string; value: number }[] }) {
         {series.map((s, i) => (
           <circle key={i} cx={x(i)} cy={y(s.value)} r="4" fill="currentColor">
             <title>
-              {s.day} · {s.value}
+              {s.day} · {formatMeasurement(s.value)}
             </title>
           </circle>
         ))}
@@ -62,43 +65,47 @@ export function Progress({ d, time, lib, open }: Props) {
   const counts = volume(d.log, lib, time),
     max = Math.max(...Object.values(counts), 1);
   const entries = d.entries || [];
+  const units = d.p.units;
+  const cardio = lib.find((exercise) => exercise.name === name)?.pattern === "cardio";
+  const weighted = !cardio && d.log.some((workout) => workout.sets.some((set) => set.name === name && set.kg > 0));
+  const unit = weighted ? weightUnit(units) : cardio ? "min" : "reps";
   const sets = d.log
     .filter((w) => w.sets.some((s) => s.name === name))
     .map((w) => ({
       day: day(w.at),
       value: Math.max(
-        ...w.sets.filter((s) => s.name === name).map((s) => s.kg),
+        ...w.sets.filter((s) => s.name === name).map((s) => weighted ? s.kg * weightFactor(units) : s.reps),
       ),
     }));
   return (
     <div className="daily">
       <article>
         <h2>Body & wellness</h2>
-        <select
+        <Dropdown
           aria-label="Trend"
           value={metric}
           onChange={(e) => choose(e.target.value)}
         >
-          {Object.entries(labels).map(([k, v]) => (
+          {Object.keys(labels).map((k) => (
             <option value={k} key={k}>
-              {v}
+              {entryLabel(k, units)}
             </option>
           ))}
-        </select>
+        </Dropdown>
         <Chart
           series={entries
             .filter((e) => e[metric as keyof Entry] != null)
             .map((e) => ({
               day: e.day,
-              value: Number(e[metric as keyof Entry]),
+              value: Number(e[metric as keyof Entry]) * entryFactor(metric, units),
             }))}
         />
       </article>
       <article>
-        <h2>Top load per session · kg</h2>
+        <h2>{weighted ? "Top load per session" : "Best set per session"}{name ? " · " + unit : ""}</h2>
         {name ? (
           <>
-            <select
+            <Dropdown
               aria-label="Exercise trend"
               value={name}
               onChange={(e) => pick(e.target.value)}
@@ -106,9 +113,9 @@ export function Progress({ d, time, lib, open }: Props) {
               {names.map((n) => (
                 <option key={n}>{n}</option>
               ))}
-            </select>
+            </Dropdown>
             <Chart series={sets} />
-            <p>Personal best · {Math.max(...sets.map((s) => s.value))} kg</p>
+            <p>Personal best · {formatMeasurement(Math.max(...sets.map((s) => s.value)))} {unit}</p>
           </>
         ) : (
           <p>Finish a workout to start tracking strength.</p>
@@ -136,7 +143,7 @@ export function Progress({ d, time, lib, open }: Props) {
               ].map(([a, b]) => (
                 <div key={a}>
                   <strong>
-                    {a} {counts[a]} / {counts[b]} {b}
+                    {muscleLabel(a)} {counts[a]} / {counts[b]} {muscleLabel(b)}
                   </strong>
                   <small>
                     {counts[a] + counts[b] === 0
@@ -145,7 +152,7 @@ export function Progress({ d, time, lib, open }: Props) {
                         ? "Equal volume"
                         : Math.abs(counts[a] - counts[b]) +
                           " more for " +
-                          (counts[a] > counts[b] ? a : b)}
+                          muscleLabel(counts[a] > counts[b] ? a : b)}
                   </small>
                 </div>
               ))}
@@ -155,7 +162,7 @@ export function Progress({ d, time, lib, open }: Props) {
                 .sort((a, b) => b[1] - a[1])
                 .map(([m, n]) => (
                   <button key={m} onClick={() => open(m)}>
-                    {m}
+                    {muscleLabel(m)}
                     <progress value={n} max={max} />
                     {n}
                   </button>
@@ -170,16 +177,16 @@ export function Progress({ d, time, lib, open }: Props) {
         {[...entries].reverse().map((e) => (
           <details key={e.day}>
             <summary>
-              {e.day} · {e.weight ?? "—"} kg · {e.sleep ?? "—"} h sleep
+              {e.day} · {e.weight == null ? "—" : formatMeasurement(e.weight * weightFactor(units))} {weightUnit(units)} · {e.sleep ?? "—"} h sleep
             </summary>
             <p>
               {Object.entries(labels)
                 .filter(([k]) => e[k as keyof Entry] != null)
-                .map(([k, label]) => label + " " + e[k as keyof Entry])
+                .map(([k]) => entryLabel(k, units) + " " + formatMeasurement(Number(e[k as keyof Entry]) * entryFactor(k, units)))
                 .join(" · ")}
             </p>
             <p>
-              {e.region} {e.notes}
+              {e.region && muscleLabel(e.region)} {e.notes}
             </p>
           </details>
         ))}

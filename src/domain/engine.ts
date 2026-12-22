@@ -40,19 +40,19 @@ export type Profile = {
   protein: number;
   fat: number;
 };
-export function hasTargets(p: Profile) {
-  return !!(
-    p.sex &&
-    p.age &&
-    p.height &&
-    p.weight &&
-    p.activity &&
-    p.protein &&
-    p.fat
+export function hasEnergyEstimate(p: Profile) {
+  return (
+    (p.sex === "Male" || p.sex === "Female") &&
+    [p.age, p.height, p.weight, p.activity].every(
+      (value) => Number.isFinite(value) && value > 0,
+    )
   );
 }
+export function hasTargets(p: Profile) {
+  return hasEnergyEstimate(p) && p.protein > 0 && p.fat > 0;
+}
 export function targets(p: Profile) {
-  if (!hasTargets(p))
+  if (!hasEnergyEstimate(p))
     return { bmr: 0, tdee: 0, kcal: 0, protein: 0, fat: 0, carbs: 0 };
   const bmr =
       10 * p.weight +
@@ -61,15 +61,15 @@ export function targets(p: Profile) {
       (p.sex == "Male" ? 5 : -161),
     tdee = bmr * p.activity,
     kcal = tdee + p.offset,
-    protein = p.weight * p.protein,
-    fat = p.weight * p.fat;
+    protein = p.protein > 0 ? p.weight * p.protein : 0,
+    fat = p.fat > 0 ? p.weight * p.fat : 0;
   return {
     bmr,
     tdee,
     kcal,
     protein,
     fat,
-    carbs: (kcal - protein * 4 - fat * 9) / 4,
+    carbs: protein && fat ? (kcal - protein * 4 - fat * 9) / 4 : 0,
   };
 }
 export type Exercise = {
@@ -104,6 +104,7 @@ export type SetLog = {
   rpe: number;
 };
 export type Workout = {
+  recordedSleep?: number;
   duration?: number;
   at: number;
   sets: SetLog[];
@@ -153,6 +154,7 @@ export function recovery(
     .map((s) => ({
       at: s.at,
       p: s.profile || p,
+      sleep: s.recordedSleep ?? ((s.profile || p).sleep || 8),
       d: stimulus(s.sets, byName, (s.profile || p).weight),
     }));
   return muscles.map((name) => {
@@ -168,7 +170,7 @@ export function recovery(
       const u = e.p;
       const tau =
         ((H * base) / Math.log(20)) *
-        clamp(1 + (8 - (u.sleep || 8)) * 0.06, 0.8, 1.4) *
+        clamp(1 + (8 - e.sleep) * 0.06, 0.8, 1.4) *
         (u.experience === "Beginner"
           ? 1.1
           : u.experience === "Advanced"
@@ -242,6 +244,15 @@ export function recentWork(
   );
 }
 type Score = ReturnType<typeof recovery>[number];
+export function recoveryLabel(score: Score) {
+  return !score.last
+    ? "No training logged"
+    : score.pct >= 95
+      ? "Estimated recovered"
+      : score.pct >= 65
+        ? "Recovering"
+        : "High estimated fatigue";
+}
 export type State = (Score & { sides?: Record<string, Score> })[];
 export function color(f: number) {
   const stops = [
@@ -279,7 +290,12 @@ export type Food = Macro & {
   grams: Partial<Record<Unit, number>>;
 };
 export type Item = { food: Food; qty: number; unit: Unit };
-export type Meal = { name: string; items: Item[]; at: number };
+export type Meal = {
+  name: string;
+  items: Item[];
+  at: number;
+  category?: string;
+};
 export function total(items: Item[]) {
   let out: Macro = { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 };
   for (const { food, qty, unit } of items) {

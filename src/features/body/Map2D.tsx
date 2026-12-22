@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import packed from "../../../.generated/flat.dat?raw";
 
 import { muscles, type State } from "../../domain/engine";
-import { muscleLabel } from "./regions";
+import { backMuscles, muscleLabel, type MuscleSelection } from "./regions";
 // Orthographic front and rear projections. Cache one visible group ID,
 // side and lighting value per pixel for lightweight redraws and picking.
 const w = 600,
@@ -32,12 +32,14 @@ export function Map2D({
   state,
   weights,
   heat = true,
+  selection,
   onPick,
 }: {
   state: State;
   weights?: Record<string, number>;
   heat?: boolean;
-  onPick?: (region: string) => void;
+  selection?: MuscleSelection;
+  onPick?: (selection: MuscleSelection) => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null),
     [pick, set] = useState("");
@@ -51,6 +53,7 @@ export function Map2D({
         const score =
           state[i]?.sides?.[sign === 1 ? "Left" : sign === -1 ? "Right" : ""] ||
           state[i];
+        if (selection?.region === m) return [193, 251, 88];
         if (weights && weights[m])
           return weights[m] === 1 ? [193, 251, 88] : [121, 197, 255];
         if (!weights && heat && score?.last)
@@ -69,7 +72,7 @@ export function Map2D({
       img.data[4 * i + 3] = 255;
     }
     ctx.putImageData(img, 0, 0);
-  }, [state, weights, heat]);
+  }, [state, weights, heat, selection?.region]);
 
   function hit(event: React.MouseEvent<HTMLCanvasElement>) {
     if (!cache) return;
@@ -81,8 +84,13 @@ export function Map2D({
     const i = cache.id[pixel];
     const region = muscles[i];
     if (!region) return;
-    const side = cache.side[pixel] === 1 ? "Left" : cache.side[pixel] === -1 ? "Right" : "";
-    return { region, score: state[i]?.sides?.[side] || state[i] };
+    const side =
+      cache.side[pixel] === 1
+        ? "Left"
+        : cache.side[pixel] === -1
+          ? "Right"
+          : "";
+    return { region, side, score: state[i]?.sides?.[side] || state[i] };
   }
 
   function showLabel(event: React.MouseEvent<HTMLCanvasElement>) {
@@ -92,14 +100,48 @@ export function Map2D({
       return;
     }
     const name = muscleLabel(match.region);
-    set(match.score?.last ? name + " · " + match.score.pct + "% estimated recovery" : name);
+    set(
+      match.score?.last
+        ? name + " · " + match.score.pct + "% estimated recovery"
+        : name,
+    );
   }
+  const transform = useMemo(() => {
+    if (!selection) return "none";
+    const map = (cache ??= project());
+    const i = muscles.indexOf(selection.region);
+    const rear = backMuscles.has(selection.region);
+    let left = w,
+      right = 0,
+      top = h,
+      bottom = 0;
+    for (let pixel = 0; pixel < map.id.length; pixel++) {
+      if (map.id[pixel] !== i) continue;
+      const x = pixel % w,
+        y = Math.floor(pixel / w);
+      if (x >= w / 2 !== rear) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+    if (left <= right) {
+      const zoom = Math.min(
+        3.4,
+        w / (right - left + 120),
+        h / (bottom - top + 110),
+      );
+      return `translate(${(0.5 - (left + right) / (2 * w)) * zoom * 100}%, ${(0.5 - (top + bottom) / (2 * h)) * zoom * 100}%) scale(${zoom})`;
+    }
+    return "none";
+  }, [selection]);
   return (
     <div className="mapStudy">
       <canvas
         width={w}
         height={h}
         ref={ref}
+        style={onPick ? { transform } : undefined}
         role="img"
         aria-label="Front and back muscle map"
         onPointerMove={showLabel}
@@ -107,11 +149,13 @@ export function Map2D({
         onClick={(event) => {
           showLabel(event);
           const match = hit(event);
-          if (match) onPick?.(match.region);
+          if (match) onPick?.({ region: match.region, side: match.side });
         }}
       />
       <div>
-        <strong>{pick || (onPick ? "2D body map" : "Explore muscle groups")}</strong>
+        <strong>
+          {pick || (onPick ? "2D body map" : "Explore muscle groups")}
+        </strong>
         {(weights || (heat && !onPick)) && (
           <small>
             {weights

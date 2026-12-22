@@ -1,3 +1,4 @@
+import { Dropdown } from "../../components/Dropdown";
 import { ChevronDown, Plus, Search, Trash2, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { total, type Food, type Item, type Unit } from "../../domain/engine";
@@ -83,10 +84,15 @@ export function FoodSearch({
               value={it.qty || ""}
               onChange={(e) => patch({ qty: +e.target.value })}
             />
-            <select
+            <Dropdown
               aria-label={"Unit for " + it.food.name}
               value={it.unit}
-              onChange={(e) => patch({ unit: e.target.value as Unit })}
+              onChange={(e) => {
+                const unit = e.target.value as Unit;
+                const portionGrams = (u: Unit) => u === "g" ? 1 : (it.food.grams[u] || 1);
+                const qty = it.qty * portionGrams(it.unit) / portionGrams(unit);
+                patch({ unit, qty: Number(qty.toPrecision(10)) });
+              }}
             >
               {["g", ...Object.keys(it.food.grams)].map((u) => (
                 <option key={u} value={u}>
@@ -98,7 +104,7 @@ export function FoodSearch({
                     : u}
                 </option>
               ))}
-            </select>
+            </Dropdown>
             <button
               aria-label={"Remove " + it.food.name}
               onClick={() => {
@@ -134,7 +140,7 @@ export function FoodSearch({
               if (e.key === "Enter" && results.length) add(results[0]);
             }}
           />
-          <select
+          <Dropdown
             aria-label="Food category"
             value={group}
             onChange={(e) => {
@@ -147,12 +153,12 @@ export function FoodSearch({
                 {x === "All" ? "All foods" : x}
               </option>
             ))}
-          </select>
+          </Dropdown>
         </div>
         <small>
           {query || group !== "All"
             ? results.length + " matches"
-            : (recent.length ? "Recently logged first · " : "") +
+            : (recent.length ? "Frequently logged first · " : "") +
               pantry.length +
               " available"}
         </small>

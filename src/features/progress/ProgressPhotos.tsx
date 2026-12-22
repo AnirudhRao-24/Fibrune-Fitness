@@ -1,6 +1,9 @@
+import { Dropdown } from "../../components/Dropdown";
 import { useState } from "react";
 import { type PanelProps as Props } from "../../app/panelTypes";
 import { day } from "../../domain/tracking";
+import { formatMeasurement, weightFactor, weightUnit } from "../../shared/format";
+import { entryFactor } from "../journal/entries";
 
 export function ProgressPhotos({ d, save, time }: Props) {
   const [date, pick] = useState(day(time)),
@@ -65,7 +68,7 @@ export function ProgressPhotos({ d, save, time }: Props) {
               const entry = d.entries?.find((x) => x.day === k);
               return (
                 <div key={i}>
-                  <select
+                  <Dropdown
                     aria-label={i ? "After" : "Before"}
                     value={k}
                     onChange={(e) => (i ? last : first)(e.target.value)}
@@ -73,13 +76,13 @@ export function ProgressPhotos({ d, save, time }: Props) {
                     {dates.map((v) => (
                       <option key={v}>{v}</option>
                     ))}
-                  </select>
+                  </Dropdown>
                   {photos[k].startsWith("data:image/jpeg;base64,") && (
                     <img alt={"Progress " + k} src={photos[k]} />
                   )}
                   <p>
-                    {entry?.weight ? entry.weight + " kg " : ""}
-                    {entry?.waist ? "Waist " + entry.waist + " cm" : ""}
+                    {entry?.weight ? formatMeasurement(entry.weight * weightFactor(d.p.units)) + " " + weightUnit(d.p.units) + " " : ""}
+                    {entry?.waist ? "Waist " + formatMeasurement(entry.waist * entryFactor("waist", d.p.units)) + (d.p.units === "Imperial" ? " in" : " cm") : ""}
                   </p>
                   <button
                     onClick={() => {

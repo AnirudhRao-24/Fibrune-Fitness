@@ -1,13 +1,16 @@
 import { Check, Dumbbell, Plus, ScanLine, Star, Trash2, X } from "lucide-react";
-import React from "react";
+import React, { useState } from "react";
 import { type Workspace } from "../../app/useWorkspace";
-import { date, fmt, num } from "../../components/fields";
-import { clock, previous } from "../../domain/tracking";
+import { date, num } from "../../components/fields";
+import { clock, day, logTime, previous } from "../../domain/tracking";
 import { Demo } from "./Demo";
 import { Live } from "./Live";
 import { SidePicker as Side } from "./SidePicker";
 
 import { progress } from "../../domain/planning";
+import { muscleLabel } from "../body/regions";
+import { formatMeasurement } from "../../shared/format";
+import { validSets, WorkoutCorrection } from "./WorkoutCorrection";
 
 export function TrainPage({
   d,
@@ -26,7 +29,11 @@ export function TrainPage({
   finishSets,
   favorites,
   remove,
+  pending,
+  startPlan,
 }: Workspace) {
+  const [workoutDate, setWorkoutDate] = useState(day());
+  const [editing, edit] = useState<number>();
   return (
     <div className="dashboard">
       <article>
@@ -53,6 +60,11 @@ export function TrainPage({
           </div>
         )}
         <Live d={d} save={save} sets={sets} />
+        {!sets.length && !d.live && !!d.plans?.[day()]?.moves.length && (
+          <button className="primary" onClick={() => startPlan()}>
+            Start today’s workout
+          </button>
+        )}
         {sets.length > 0 && (
           <small className="setHint">
             Reps and effort (RPE 1–10) are required. Leave weight blank for
@@ -68,7 +80,8 @@ export function TrainPage({
                 <details>
                   <summary>{s.name}</summary>
                   <p>
-                    {e.primaryMuscles.join(", ")} · {e.equipment} · {e.pattern}
+                    {e.primaryMuscles.map(muscleLabel).join(", ")} ·{" "}
+                    {e.equipment} · {e.pattern}
                   </p>
                   <Demo ex={e} />
                   <button className="link" onClick={() => preview(e)}>
@@ -193,6 +206,18 @@ export function TrainPage({
         )}
         {!!sets.length && (
           <div className="row">
+            {!d.live && (
+              <label>
+                Workout date{" "}
+                <input
+                  type="date"
+                  required
+                  value={workoutDate}
+                  max={day()}
+                  onChange={(event) => setWorkoutDate(event.target.value)}
+                />
+              </label>
+            )}
             <button onClick={() => open("Exercise library")}>
               <Plus />
               Exercise
@@ -200,34 +225,27 @@ export function TrainPage({
             <button
               disabled={!sets.length}
               onClick={() => {
-                save({
-                  templates: [
-                    ...d.templates,
-                    {
-                      at: Date.now(),
-                      sets: sets.map((s) => ({ ...s, done: false })),
-                    },
-                  ],
-                });
-                tell("Template saved");
+                void save(
+                  {
+                    templates: [
+                      ...d.templates,
+                      {
+                        at: Date.now(),
+                        sets: sets.map((s) => ({ ...s, done: false })),
+                      },
+                    ],
+                  },
+                  "Template saved",
+                );
               }}
             >
               Save template
             </button>
             <button
               className="primary"
-              disabled={!finishSets.length}
+              disabled={!finishSets.length || pending}
               onClick={() => {
-                if (
-                  finishSets.some(
-                    (s) =>
-                      s.reps < 1 ||
-                      s.reps > 1000 ||
-                      s.kg < 0 ||
-                      s.rpe < 1 ||
-                      s.rpe > 10,
-                  )
-                )
+                if (!validSets(finishSets))
                   return tell("Check reps, load and RPE (1–10).");
                 if (
                   d.live &&
@@ -237,8 +255,11 @@ export function TrainPage({
                   )
                 )
                   return;
-                const at = Date.now(),
-                  duration = d.live ? Math.round((at - d.live) / 1000) : 0;
+                const now = Date.now();
+                const at = d.live ? now : logTime(workoutDate, now);
+                if (at === undefined)
+                  return tell("Choose a valid workout date.");
+                const duration = d.live ? Math.round((now - d.live) / 1000) : 0;
                 const records = [
                   ...new Set(
                     finishSets
@@ -257,25 +278,24 @@ export function TrainPage({
                       .map((s) => s.name),
                   ),
                 ];
-                save({
-                  log: [
-                    ...log,
-                    {
-                      sets: finishSets.map((s) => ({
-                        ...s,
-                        done: false,
-                      })),
-                      at,
-                      profile: p,
-                      duration,
-                    },
-                  ],
-                  live: 0,
-                  restEnd: 0,
-                });
-                change([]);
                 navigate(3);
-                tell(
+                void save(
+                  {
+                    log: [
+                      ...log,
+                      {
+                        sets: finishSets.map((s) => ({
+                          ...s,
+                          done: false,
+                        })),
+                        at,
+                        profile: p,
+                        duration,
+                      },
+                    ].sort((a, b) => a.at - b.at),
+                    live: 0,
+                    restEnd: 0,
+                  },
                   "Workout saved · " +
                     finishSets.length +
                     " sets" +
@@ -283,6 +303,7 @@ export function TrainPage({
                     (records.length
                       ? " · Load record: " + records.join(", ")
                       : ""),
+                  [],
                 );
               }}
             >
@@ -305,12 +326,13 @@ export function TrainPage({
         <article>
           <h2>Training history</h2>
           {!log.length && <p>Your completed workouts will appear here.</p>}
-          {[...log].reverse().map((w, i) => (
-            <details key={i}>
+          {[...log].reverse().map((w) => (
+            <details key={w.at}>
               <summary>
                 {date(w.at)} · {w.sets.length} sets
               </summary>
               <div className="row">
+                <button onClick={() => edit(w.at)}>Edit workout</button>
                 <button
                   onClick={() =>
                     change([
@@ -327,14 +349,26 @@ export function TrainPage({
                 </button>
                 {!!w.duration && <small>{clock(w.duration * 1000)}</small>}
               </div>
+              {editing === w.at && (
+                <WorkoutCorrection
+                  workout={w}
+                  log={log}
+                  feedback={d.feedback}
+                  units={p.units}
+                  library={lib}
+                  close={() => edit(undefined)}
+                  save={save}
+                />
+              )}
               {w.sets.map((s, j) => (
                 <p key={j}>
                   {s.name} · {s.reps}{" "}
                   {lib.find((e) => e.name === s.name)?.pattern === "cardio"
                     ? "min"
                     : "reps"}{" "}
-                  · {fmt(s.kg * factor)} {factor === 1 ? "kg" : "lb"} · RPE{" "}
-                  {s.rpe}
+                  · {formatMeasurement(s.kg * factor)}{" "}
+                  {factor === 1 ? "kg" : "lb"} · RPE {s.rpe}
+                  {s.side && s.side !== "Both" ? " · " + s.side : ""}
                 </p>
               ))}
             </details>

@@ -8,7 +8,7 @@ import type { Data } from "./data";
 
 export type PanelProps = {
   d: Data;
-  save: (patch: Partial<Data>) => void;
+  save: (patch: Partial<Data>, success?: string) => Promise<boolean>;
   time: number;
   lib: Exercise[];
   state: State;

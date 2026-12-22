@@ -1,11 +1,13 @@
-import { Flame, ScanBarcode, Trash2, Utensils } from "lucide-react";
-import { type Workspace } from "../../app/useWorkspace";
+import { Flame, ScanBarcode, Star, Trash2, Utensils } from "lucide-react";
+import { useState } from "react";
+import type { Workspace } from "../../app/useWorkspace";
+import { Dropdown } from "../../components/Dropdown";
 import { fmt, macro } from "../../components/fields";
-import { day } from "../../domain/tracking";
+import { total } from "../../domain/engine";
+import { day, logTime } from "../../domain/tracking";
 import { FoodSearch } from "./FoodSearch";
 
-import { hasTargets, total } from "../../domain/engine";
-
+const categories = ["Breakfast", "Lunch", "Dinner", "Snack"];
 export function NutritionPage({
   mealSearch,
   searchMeals,
@@ -16,38 +18,104 @@ export function NutritionPage({
   plate,
   meal,
   title,
-  tell,
   save,
-  p,
   meals,
   pantry,
-  today,
   intake,
   target,
   remove,
+  editMealDraft,
+  pending,
 }: Workspace) {
+  const [historyDate, setHistoryDate] = useState(day(time));
+  const [message, setMessage] = useState("");
+  const draft = d.mealDraft;
+  const favoriteMeals = d.favoriteMeals ?? [];
+  const visibleMeals = meals.filter((entry) => day(entry.at) === historyDate);
+  const frequency = new Map<string, number>();
+  for (const entry of meals) {
+    for (const name of new Set(entry.items.map((item) => item.food.name))) {
+      frequency.set(name, (frequency.get(name) ?? 0) + 1);
+    }
+  }
+  const recent = [...frequency.keys()]
+    .sort((a, b) => frequency.get(b)! - frequency.get(a)!)
+    .slice(0, 12);
+  const invalid =
+    pending || !items.length || items.some((item) => item.qty <= 0);
+
+  function logMeal() {
+    const date = draft?.date || day(time);
+    const at = logTime(date, draft?.editingAt);
+    if (at === undefined) {
+      setMessage("Choose a valid meal date.");
+      return;
+    }
+    const entry = {
+      name: meal.trim() || draft?.category || items[0].food.name,
+      items,
+      at,
+      category: draft?.category,
+    };
+    const updated =
+      draft?.editingAt === undefined
+        ? [...meals, entry]
+        : meals.map((m) => (m.at === draft.editingAt ? entry : m));
+    void save(
+      { meals: updated.sort((a, b) => a.at - b.at), mealDraft: undefined },
+      draft?.editingAt === undefined ? "Meal logged" : "Meal updated",
+    );
+    setHistoryDate(date);
+    setMessage("");
+  }
+
   return (
     <div className="dashboard">
       <article>
         <h2>
           <Utensils />
-          Meal builder
+          {draft?.editingAt === undefined ? "Meal builder" : "Edit meal"}
           <button className="link" onClick={() => open("Custom food")}>
             + Custom food
           </button>
         </h2>
         <input
+          aria-label="Meal name"
           value={meal}
-          onChange={(e) => title(e.target.value)}
+          onChange={(event) => title(event.target.value)}
           placeholder="Meal name (optional)"
         />
         <div className="row">
+          <label>
+            Meal type
+            <Dropdown
+              value={draft?.category ?? ""}
+              onChange={(event) =>
+                editMealDraft({ category: event.target.value || undefined })
+              }
+            >
+              <option value="">Any meal</option>
+              {categories.map((category) => (
+                <option key={category}>{category}</option>
+              ))}
+            </Dropdown>
+          </label>
+          <label>
+            Meal date
+            <input
+              type="date"
+              max={day(time)}
+              value={draft?.date ?? day(time)}
+              onChange={(event) => editMealDraft({ date: event.target.value })}
+            />
+          </label>
+        </div>
+        <div className="row">
           <button onClick={() => open("Scan barcode")}>
-            <ScanBarcode />
-            Scan barcode
+            <ScanBarcode /> Scan barcode
           </button>
           <button
-            disabled={!items.length || items.some((i) => !(i.qty > 0))}
+            disabled={!items.length || items.some((item) => !(item.qty > 0))}
             onClick={() => open("Recipe calculator")}
           >
             Create recipe
@@ -68,45 +136,50 @@ export function NutritionPage({
           )}
         </div>
         <FoodSearch
-          recent={Array.from(
-            new Set(
-              [...meals]
-                .reverse()
-                .flatMap((m) => m.items.map((it) => it.food.name)),
-            ),
-          ).slice(0, 8)}
+          recent={recent}
           pantry={pantry}
           items={items}
           plate={plate}
           key={meals.length + "-" + d.extra.length}
         />
-        {items.every((a) => a.qty > 0) && macro(total(items))}
+        {items.length > 0 &&
+          items.every((item) => item.qty > 0) &&
+          macro(total(items))}
         <div className="row">
-          {["Save meal", "Log meal"].map((t, i) => (
+          <button
+            disabled={invalid}
+            onClick={() =>
+              void save(
+                {
+                  plates: [
+                    ...d.plates,
+                    {
+                      name: meal.trim() || items[0].food.name,
+                      items,
+                      at: Date.now(),
+                      category: draft?.category,
+                    },
+                  ],
+                },
+                "Saved to meals",
+              )
+            }
+          >
+            Save as template
+          </button>
+          <button className="primary" disabled={invalid} onClick={logMeal}>
+            {draft?.editingAt === undefined ? "Log meal" : "Update meal"}
+          </button>
+          {draft && (
             <button
-              key={t}
-              className={i ? "primary" : ""}
-              disabled={!items.length || items.some((a) => a.qty <= 0)}
-              onClick={() => {
-                const m = {
-                  name: meal.trim() || items[0].food.name,
-                  items,
-                  at: Date.now(),
-                };
-                save(
-                  i ? { meals: [...meals, m] } : { plates: [...d.plates, m] },
-                );
-                if (i) {
-                  plate([]);
-                  title("");
-                }
-                tell(i ? "Meal logged" : "Meal saved");
-              }}
+              className="link"
+              onClick={() => void save({ mealDraft: undefined })}
             >
-              {t}
+              Discard draft
             </button>
-          ))}
+          )}
         </div>
+        {message && <p role="alert">{message}</p>}
         <h3>Saved meals</h3>
         {!d.plates.length && <p>Save an ingredient list to reuse it here.</p>}
         {d.plates.length > 0 && (
@@ -114,57 +187,114 @@ export function NutritionPage({
             type="search"
             placeholder="Search saved meals or ingredients"
             value={mealSearch}
-            onChange={(e) => searchMeals(e.target.value)}
+            onChange={(event) => searchMeals(event.target.value)}
           />
         )}
-        {d.plates
+        {[...d.plates]
+          .sort(
+            (a, b) =>
+              Number(favoriteMeals.includes(b.at)) -
+              Number(favoriteMeals.includes(a.at)),
+          )
           .filter((m) =>
             (m.name + " " + m.items.map((i) => i.food.name).join(" "))
               .toLowerCase()
               .includes(mealSearch.trim().toLowerCase()),
           )
-          .map((m, i) => (
-            <button
-              key={i}
-              onClick={() => {
-                plate([...items, ...m.items]);
-                title(m.name);
-              }}
-            >
-              + {m.name}
-            </button>
+          .map((m) => (
+            <div className="row" key={m.at}>
+              <button
+                onClick={() =>
+                  editMealDraft({
+                    items: [...items, ...m.items],
+                    name: m.name,
+                    category: m.category,
+                  })
+                }
+              >
+                + {m.name}
+              </button>
+              <button
+                aria-label={"Favorite " + m.name}
+                aria-pressed={favoriteMeals.includes(m.at)}
+                onClick={() =>
+                  void save({
+                    favoriteMeals: favoriteMeals.includes(m.at)
+                      ? favoriteMeals.filter((at) => at !== m.at)
+                      : [...favoriteMeals, m.at],
+                  })
+                }
+              >
+                <Star
+                  fill={favoriteMeals.includes(m.at) ? "currentColor" : "none"}
+                />
+              </button>
+            </div>
           ))}
       </article>
       <aside>
         <article>
           <h2>
-            <Flame />
-            {hasTargets(p) ? "Daily targets" : "Today’s intake"}
+            <Flame /> {target.kcal > 0 ? "Daily targets" : "Today’s intake"}
           </h2>
-          {(["kcal", "protein", "carbs", "fat"] as const).map((k) => (
-            <p key={k}>
-              {k} · {fmt(intake[k])} {hasTargets(p) && <>/ {fmt(target[k])}</>}
-              {target[k] > 0 && <progress max={target[k]} value={intake[k]} />}
+          {(["kcal", "protein", "carbs", "fat"] as const).map((key) => (
+            <p key={key}>
+              {key} · {fmt(intake[key])}{" "}
+              {target[key] > 0 && <>/ {fmt(target[key])}</>}
+              {target[key] > 0 && (
+                <progress max={target[key]} value={intake[key]} />
+              )}
             </p>
           ))}
           Fiber · {fmt(intake.fiber)} g
         </article>
         <article>
-          <h2>Today’s meals</h2>
-          {!today.length && <p>No meals logged today.</p>}
-          {today.map((m, i) => (
-            <details key={i}>
+          <h2>Meal history</h2>
+          <label>
+            History date{" "}
+            <input
+              type="date"
+              value={historyDate}
+              max={day(time)}
+              onChange={(event) => setHistoryDate(event.target.value)}
+            />
+          </label>
+          {!visibleMeals.length && <p>No meals logged on this date.</p>}
+          {visibleMeals.map((m) => (
+            <details key={m.at}>
               <summary>
+                {m.category ? m.category + " · " : ""}
                 {m.name} · {fmt(total(m.items).kcal)} kcal
               </summary>
-              <button onClick={() => remove(m)} aria-label="Remove meal">
-                <Trash2 />
-                Remove meal
+              <button
+                onClick={() => {
+                  if (
+                    items.length &&
+                    draft?.editingAt !== m.at &&
+                    !confirm("Replace the current meal draft?")
+                  )
+                    return;
+                  editMealDraft({
+                    items: m.items,
+                    name: m.name,
+                    category: m.category,
+                    date: day(m.at),
+                    editingAt: m.at,
+                  });
+                  window.scrollTo({ top: 0, behavior: "instant" });
+                }}
+              >
+                Edit meal
               </button>
-              {m.items.map((it, j) => (
-                <p key={j}>
-                  {it.food.name} · {it.qty}{" "}
-                  {it.unit === "units" ? it.food.portion || "units" : it.unit}
+              <button onClick={() => remove(m)} aria-label="Remove meal">
+                <Trash2 /> Remove meal
+              </button>
+              {m.items.map((item, i) => (
+                <p key={i}>
+                  {item.food.name} · {item.qty}{" "}
+                  {item.unit === "units"
+                    ? item.food.portion || "units"
+                    : item.unit}
                 </p>
               ))}
             </details>

@@ -98,9 +98,9 @@ export class Account {
     sessionStorage.setItem(tab, JSON.stringify(this.auth));
     return this;
   }
-  private async write() {
+  private async write(record = this.record) {
     if (this.guest) {
-      sessionStorage.setItem(temporary, JSON.stringify(this.record));
+      sessionStorage.setItem(temporary, JSON.stringify(record));
       return;
     }
     const iv = random(12);
@@ -108,7 +108,7 @@ export class Account {
       JSON.stringify({
         email: this.email,
         name: this.name,
-        record: this.record,
+        record,
       }),
     );
     const body = encode(
@@ -134,8 +134,10 @@ export class Account {
   }
   save(record: RecordSet) {
     if (this.closed) return Promise.reject(Error("Session closed."));
-    this.record = record;
-    this.tail = this.tail.catch(() => {}).then(() => this.write());
+    this.tail = this.tail.catch(() => {}).then(async () => {
+      await this.write(record);
+      this.record = record;
+    });
     return this.tail;
   }
   async signOut() {

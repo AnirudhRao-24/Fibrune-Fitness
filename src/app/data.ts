@@ -7,6 +7,7 @@ import {
   type Exercise,
   type Food,
   type Meal,
+  type Item,
   type Profile,
   type Workout,
 } from "../domain/engine";
@@ -40,6 +41,8 @@ export const base: Profile = {
   fat: 0,
 };
 export type Data = Extras & {
+  mealDraft?: { name: string; items: Item[]; date?: string; category?: string; editingAt?: number };
+  favoriteMeals?: number[];
   setup?: boolean;
   entries?: Entry[];
   live: number;

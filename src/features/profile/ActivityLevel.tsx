@@ -1,3 +1,4 @@
+import { Dropdown } from "../../components/Dropdown";
 const levels = [
   [1.2, "Mostly sitting"],
   [1.375, "Lightly active"],
@@ -18,7 +19,7 @@ export function ActivityLevel({
   return (
     <label>
       Activity level
-      <select
+      <Dropdown
         value={value || ""}
         required={required}
         onChange={(event) => onChange(Number(event.target.value))}
@@ -32,7 +33,7 @@ export function ActivityLevel({
         {value > 0 && !levels.some(([factor]) => value === factor) && (
           <option value={value}>Custom ({value})</option>
         )}
-      </select>
+      </Dropdown>
     </label>
   );
 }

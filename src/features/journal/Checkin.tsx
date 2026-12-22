@@ -1,7 +1,9 @@
+import { Dropdown } from "../../components/Dropdown";
 import { useState } from "react";
 import { muscles } from "../../domain/engine";
 import { day, type Entry } from "../../domain/tracking";
-import { labels, storeEntry, type JournalProps as Props } from "./entries";
+import { entryFactor, entryLabel, labels, storeEntry, type JournalProps as Props } from "./entries";
+import { muscleLabel } from "../body/regions";
 
 export function Checkin({ d, save, time, open }: Props) {
   const [date, set] = useState(day(time)),
@@ -20,7 +22,7 @@ export function Checkin({ d, save, time, open }: Props) {
         };
         for (const k of Object.keys(labels))
           if (data.get(k) !== "")
-            Object.assign(record, { [k]: Number(data.get(k)) });
+            Object.assign(record, { [k]: Number(data.get(k)) / entryFactor(k, d.p.units) });
         save({ entries: storeEntry(d, record) });
         open("");
       }}
@@ -42,7 +44,7 @@ export function Checkin({ d, save, time, open }: Props) {
       <div className="grid">
         {Object.entries(labels).map(([k, v]) => (
           <label key={k}>
-            {v}
+            {entryLabel(k, d.p.units)}
             <input
               type="number"
               step={
@@ -62,22 +64,23 @@ export function Checkin({ d, save, time, open }: Props) {
                         ? 200000
                         : k === "water"
                           ? 30000
-                          : 600
+                        : 600 * entryFactor(k, d.p.units)
               }
               name={k}
-              defaultValue={entry?.[k as keyof Entry]}
+              defaultValue={entry?.[k as keyof Entry] == null ? undefined :
+                Number((Number(entry[k as keyof Entry]) * entryFactor(k, d.p.units)).toFixed(1))}
             />
           </label>
         ))}
       </div>
       <label>
         Sore area
-        <select name="region" defaultValue={entry?.region}>
+        <Dropdown name="region" defaultValue={entry?.region}>
           <option>General</option>
           {muscles.map((m) => (
-            <option key={m}>{m}</option>
+            <option key={m} value={m}>{muscleLabel(m)}</option>
           ))}
-        </select>
+        </Dropdown>
       </label>
       <label>
         Notes

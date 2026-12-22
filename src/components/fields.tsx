@@ -1,3 +1,4 @@
+import { Dropdown } from "./Dropdown";
 import { total } from "../domain/engine";
 
 export const fmt = (n: number) => Math.round(n).toLocaleString("en-US"),
@@ -14,11 +15,11 @@ export function select(
   change: (v: string) => void,
 ) {
   return (
-    <select value={v} onChange={(e) => change(e.target.value)}>
+    <Dropdown value={v} onChange={(e) => change(e.target.value)}>
       {values.map((x) => (
         <option key={x}>{x}</option>
       ))}
-    </select>
+    </Dropdown>
   );
 }
 export function num(

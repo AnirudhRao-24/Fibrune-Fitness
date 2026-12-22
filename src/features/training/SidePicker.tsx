@@ -1,3 +1,4 @@
+import { Dropdown } from "../../components/Dropdown";
 import { type SetLog } from "../../domain/engine";
 
 export function SidePicker({
@@ -8,7 +9,7 @@ export function SidePicker({
   update: (patch: Partial<SetLog>) => void;
 }) {
   return (
-    <select
+    <Dropdown
       className="sidePick"
       aria-label={"Side for " + s.name}
       disabled={s.done}
@@ -18,6 +19,6 @@ export function SidePicker({
       <option value="Both">Both sides</option>
       <option>Left</option>
       <option>Right</option>
-    </select>
+    </Dropdown>
   );
 }

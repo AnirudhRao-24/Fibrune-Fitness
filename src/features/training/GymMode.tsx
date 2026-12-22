@@ -1,3 +1,4 @@
+import { Dropdown } from "../../components/Dropdown";
 import { useEffect, useState } from "react";
 import { type PanelProps as Props } from "../../app/panelTypes";
 import { Bar } from "../../components/charts";
@@ -56,7 +57,7 @@ export function GymMode({ sets, change, d, save, open, navigate, lib }: Props) {
         <strong>{d.live ? clock(t - d.live) : "Draft"}</strong>
       </div>
       <Bar value={(n * 100) / sets.length} />
-      <select
+      <Dropdown
         aria-label="Current set"
         value={index}
         onChange={(e) => set(+e.target.value)}
@@ -67,7 +68,7 @@ export function GymMode({ sets, change, d, save, open, navigate, lib }: Props) {
             {i + 1} · {x.name}
           </option>
         ))}
-      </select>
+      </Dropdown>
       <h3>{s.name}</h3>
       {lib.find((x) => x.name === s.name)?.pattern !== "cardio" && (
         <p>
