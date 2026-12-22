@@ -57,6 +57,6 @@ const page = fs
   .readFileSync(root + "index.html", "utf8")
   .replace(
     "</head>",
-    '<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><script>if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}))</script></head>',
+    '<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><script>if(!window.FibruneAndroid&&"serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}))</script></head>',
   );
 fs.writeFileSync(root + "index.html", page);

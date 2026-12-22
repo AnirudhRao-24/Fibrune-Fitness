@@ -4,6 +4,16 @@ Fibrune is a local-first fitness journal. Explore muscles in 2D and 3D, plan and
 
 [User guide](docs/user-guide.md) · [Asset notices](licenses/Attribution.txt)
 
+## Install the app
+
+| Platform | Install |
+| --- | --- |
+| Android | Download the signed APK from [Releases](https://github.com/AnirudhRao-24/Fibrune-Fitness/releases/latest). Open it on the device and approve installation if Android prompts you. |
+| iPhone and iPad | Open [Fibrune](https://anirudhrao-24.github.io/Fibrune-Fitness/) in Safari. Tap **Share → Add to Home Screen**, enable **Open as Web App** if offered, then tap **Add**. |
+| Windows | Download and extract the desktop ZIP from Releases. Open `Fibrune.html` in your browser, or run `Open-Fibrune.cmd` with Node.js installed. |
+
+The APK comes with its app files bundled. The home-screen app caches its files on the first online visit. Journal data belongs to the installation where you logged it. Use **Backup & export** to move a journal between Android, the web app and desktop.
+
 ## Run on your computer
 
 Install [Node.js 24 LTS](https://nodejs.org/) with npm. Use a current browser such as Chrome, Edge, Firefox or Safari. Git is optional when downloading a ZIP. The app needs no API keys, environment file, external account or database server.
@@ -69,6 +79,17 @@ Data stays in the browser profile and site where you entered it. Development, pr
 | `tests/unit/` | Domain tests run by `npm test` |
 
 Run `npm run assets` followed by `npm run typecheck` for a standalone type check. Use `npm run build:mobile` for the mobile web build alone.
+
+### Build the Android APK
+
+On Windows, install a JDK and the Android SDK with Platform 34 and Build Tools 36.0.0. Set `JAVA_HOME` and `ANDROID_HOME` if the JDK and SDK live outside the usual locations. Set `FIBRUNE_KEYSTORE_PASSWORD` in your shell from your signing credentials, then run the following commands in PowerShell.
+
+~~~powershell
+npm.cmd run build:mobile
+& ./scripts/build/android.ps1 -Keystore 'C:/path/to/fibrune.p12'
+~~~
+
+The script verifies the signature and writes the APK to `dist/android/`. Reuse the same release key for upgrades. Keep the key and its password outside the repository.
 
 To share the source from a Git checkout, commit your changes and run `npm run package`. This creates `Fibrune-source.zip` from the latest commit. Uncommitted edits are excluded. Dependencies, generated assets, build outputs and archives stay out of Git. The compressed model is already included. No Blender installation or separate model download is needed.
 

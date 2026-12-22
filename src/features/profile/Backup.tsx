@@ -14,6 +14,14 @@ import {
 import { day } from "../../domain/tracking";
 
 function download(name: string, body: string) {
+  const filename = "Fibrune-" + day() + "-" + name;
+  const android = (window as Window & {
+    FibruneAndroid?: { save: (file: string, data: string) => void };
+  }).FibruneAndroid;
+  if (android) {
+    android.save(filename, body);
+    return;
+  }
   const a = document.createElement("a"),
     url = URL.createObjectURL(
       new Blob([body], {
@@ -21,7 +29,7 @@ function download(name: string, body: string) {
       }),
     );
   a.href = url;
-  a.download = "Fibrune-" + day() + "-" + name;
+  a.download = filename;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }

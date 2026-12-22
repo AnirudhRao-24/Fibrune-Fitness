@@ -1,0 +1,213 @@
+package io.github.anirudhrao24.fibrunefitness;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Bundle;
+import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+
+public final class MainActivity extends Activity {
+    private static final String HOST = "appassets.androidplatform.net";
+    private static final String WEB_ROOT = "/app/";
+    private static final int PICK_FILE = 1;
+    private static final int EXPORT_FILE = 2;
+    private static final int CAMERA = 3;
+
+    private ValueCallback<Uri[]> filePicker;
+    private PermissionRequest cameraRequest;
+    private String exportBody;
+
+    @Override
+    public void onCreate(Bundle state) {
+        super.onCreate(state);
+        int background = Color.rgb(17, 20, 16);
+        getWindow().setStatusBarColor(background);
+        getWindow().setNavigationBarColor(background);
+
+        WebView web = new WebView(this);
+        web.setBackgroundColor(background);
+        web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setDomStorageEnabled(true);
+        web.getSettings().setAllowFileAccess(false);
+        web.getSettings().setAllowContentAccess(false);
+        web.addJavascriptInterface(new JournalExport(), "FibruneAndroid");
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri url = request.getUrl();
+                if (isAppOrigin(url) && url.getPath() != null && url.getPath().startsWith(WEB_ROOT)) {
+                    return false;
+                }
+                if (request.isForMainFrame() && request.hasGesture() && "https".equals(url.getScheme())) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, url));
+                    } catch (ActivityNotFoundException ignored) {
+                        message("No browser is available.");
+                    }
+                }
+                return true;
+            }
+
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri url = request.getUrl();
+                if (!isAppOrigin(url)) return null;
+                String path = url.getPath();
+                if (!"GET".equals(request.getMethod()) || path == null ||
+                        !path.matches("/app/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+") ||
+                        path.endsWith("/.") || path.endsWith("/..")) {
+                    return missing();
+                }
+                try {
+                    String asset = path.substring(WEB_ROOT.length());
+                    Map<String, String> headers = new HashMap<>();
+                    headers.put("X-Content-Type-Options", "nosniff");
+                    headers.put("Content-Security-Policy",
+                            "script-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'");
+                    return new WebResourceResponse(
+                            mimeType(asset), null, 200, "OK", headers,
+                            getAssets().open("web/" + asset));
+                } catch (IOException e) {
+                    return missing();
+                }
+            }
+        });
+
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (filePicker != null) filePicker.onReceiveValue(null);
+                filePicker = callback;
+                try {
+                    startActivityForResult(params.createIntent(), PICK_FILE);
+                    return true;
+                } catch (ActivityNotFoundException ignored) {
+                    filePicker = null;
+                    return false;
+                }
+            }
+
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                if (!isAppOrigin(request.getOrigin()) || cameraRequest != null ||
+                        !java.util.Arrays.asList(request.getResources()).contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) {
+                    request.deny();
+                } else if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(new String[] {PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                } else {
+                    cameraRequest = request;
+                    requestPermissions(new String[] {Manifest.permission.CAMERA}, CAMERA);
+                }
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (cameraRequest == request) cameraRequest = null;
+            }
+        });
+
+        setContentView(web);
+        web.loadUrl("https://" + HOST + WEB_ROOT + "index.html");
+    }
+
+    private static boolean isAppOrigin(Uri url) {
+        return "https".equals(url.getScheme()) && HOST.equals(url.getHost()) &&
+                (url.getPort() == -1 || url.getPort() == 443);
+    }
+
+    private static WebResourceResponse missing() {
+        return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
+                java.util.Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+    }
+
+    private static String mimeType(String path) {
+        if (path.endsWith(".html")) return "text/html";
+        if (path.endsWith(".css")) return "text/css";
+        if (path.endsWith(".js")) return "text/javascript";
+        if (path.endsWith(".json")) return "application/json";
+        if (path.endsWith(".woff2")) return "font/woff2";
+        if (path.endsWith(".woff")) return "font/woff";
+        if (path.endsWith(".png")) return "image/png";
+        return "application/octet-stream";
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code != CAMERA || cameraRequest == null) return;
+        PermissionRequest request = cameraRequest;
+        cameraRequest = null;
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+            request.grant(new String[] {PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+        } else {
+            request.deny();
+        }
+    }
+
+    public final class JournalExport {
+        @JavascriptInterface
+        public void save(String name, String body) {
+            if (name == null || body == null || body.length() > 16000000 ||
+                    !name.matches("Fibrune-[A-Za-z0-9-]+\\.(json|csv)")) return;
+            runOnUiThread(() -> {
+                if (exportBody != null) return;
+                exportBody = body;
+                Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType(name.endsWith(".json") ? "application/json" : "text/csv");
+                intent.putExtra(Intent.EXTRA_TITLE, name);
+                try {
+                    startActivityForResult(intent, EXPORT_FILE);
+                } catch (ActivityNotFoundException ignored) {
+                    exportBody = null;
+                    message("No file manager is available.");
+                }
+            });
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == PICK_FILE && filePicker != null) {
+            ValueCallback<Uri[]> callback = filePicker;
+            filePicker = null;
+            callback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+        } else if (request == EXPORT_FILE) {
+            String body = exportBody;
+            exportBody = null;
+            if (result != RESULT_OK || data == null || data.getData() == null || body == null) return;
+            try (OutputStream stream = getContentResolver().openOutputStream(data.getData())) {
+                if (stream == null) throw new IOException("No output stream");
+                stream.write(body.getBytes(StandardCharsets.UTF_8));
+                message("Export saved.");
+            } catch (IOException | SecurityException e) {
+                message("Could not save this export.");
+            }
+        }
+    }
+
+    private void message(String text) {
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
+    }
+}
