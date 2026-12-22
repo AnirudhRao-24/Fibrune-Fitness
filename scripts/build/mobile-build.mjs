@@ -49,7 +49,8 @@ self.addEventListener("activate",e=>e.waitUntil((async()=>{
 })()))
 self.addEventListener("fetch",e=>{
  if(!e.request.url.startsWith(scope)||e.request.method!=="GET")return
- e.respondWith(caches.open(version).then(async c=>await c.match(e.request,{ignoreSearch:true})||fetch(e.request)))
+ // This cache contains only static build files. Module requests can vary by Origin.
+ e.respondWith(caches.open(version).then(async c=>await c.match(e.request,{ignoreSearch:true,ignoreVary:true})||fetch(e.request)))
 })`,
 );
 const page = fs
