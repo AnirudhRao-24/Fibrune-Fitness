@@ -57,17 +57,22 @@ try {
     Invoke-BuildCommand $aapt @('link', '-o', $unsigned, '-I', $androidJar,
         '--manifest', 'android/AndroidManifest.xml', '--min-sdk-version', '26',
         '--target-sdk-version', '34', '--version-code', "$versionCode", '--version-name', $version,
-        '-A', $assets, '-R', $resources)
+        '-R', $resources)
     Invoke-BuildCommand (Join-Path $javaBin 'javac.exe') @('--release', '8', '-classpath', $androidJar,
         '-d', $classes, 'android/MainActivity.java')
     Invoke-BuildCommand (Join-Path $javaBin 'jar.exe') @('cf', (Join-Path $build 'java-classes.jar'), '-C', $classes, '.')
     Invoke-BuildCommand $java @('-cp', (Join-Path $buildTools 'lib/d8.jar'), 'com.android.tools.r8.D8',
         '--lib', $androidJar, '--min-api', '26', '--output', $build, (Join-Path $build 'java-classes.jar'))
-    Invoke-BuildCommand (Join-Path $javaBin 'jar.exe') @('uf', $unsigned, '-C', $build, 'classes.dex')
+    # The JDK archiver writes portable entry names for assets built on Windows.
+    Invoke-BuildCommand (Join-Path $javaBin 'jar.exe') @('uf', $unsigned, '-C', $build, 'classes.dex', '-C', $build, 'assets')
     Invoke-BuildCommand (Join-Path $buildTools 'zipalign.exe') @('-f', '4', $unsigned, $aligned)
     Invoke-BuildCommand $java @('-jar', $signer, 'sign', '--ks', $Keystore, '--ks-key-alias', $KeyAlias,
         '--ks-pass', 'env:FIBRUNE_KEYSTORE_PASSWORD', '--key-pass', 'env:FIBRUNE_KEYSTORE_PASSWORD', '--out', $apk, $aligned)
     Invoke-BuildCommand $java @('-jar', $signer, 'verify', '--verbose', $apk)
+    $entries = & (Join-Path $javaBin 'jar.exe') tf $apk
+    if ($LASTEXITCODE -ne 0 -or 'assets/web/index.html' -cnotin $entries) {
+        throw 'APK is missing its bundled web entry point.'
+    }
     Write-Output $apk
 } finally {
     Pop-Location
