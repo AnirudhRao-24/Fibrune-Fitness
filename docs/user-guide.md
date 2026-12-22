@@ -1,5 +1,7 @@
 # Fibrune
 
+After creating a local account or starting a guest session, fill in your age, height, weight and activity level. You can edit these under Profile any time.
+
 ## On iPhone, iPad and Android
 
 Use dist/mobile after running npm run build, or extract Fibrune-mobile.zip. Publish the contents of the mobile folder on a static HTTPS site. Keep index.html, sw.js, app.webmanifest, the icons and assets together. No server-side application or database is required. The app does not publish itself.

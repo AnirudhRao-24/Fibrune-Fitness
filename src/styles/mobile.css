@@ -448,3 +448,66 @@ summary {
     bottom: 28px;
   }
 }
+
+.atlas[hidden] {
+  display: none;
+}
+.report .muscleIntro {
+  margin: 0 0 18px;
+}
+.report .musclePicker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+}
+.report .musclePicker .muscle {
+  display: flex;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: #20251f;
+  gap: 5px;
+  text-transform: none;
+}
+.report .musclePicker .muscle:hover {
+  background: #293327;
+}
+.musclePicker .muscle b {
+  color: #bfddb3;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.musclePicker .muscle .primaryMuscle {
+  color: var(--lime);
+}
+.musclePicker .muscle .assistingMuscle {
+  color: #79c5ff;
+}
+.bodyTimeline,
+.recoverySettings {
+  margin-top: 16px;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--rule);
+}
+.bodyTimeline summary,
+.recoverySettings summary {
+  padding: 9px 0;
+}
+.bodyTimeline label {
+  display: grid;
+  gap: 6px;
+  margin-block: 8px;
+  font-size: 13px;
+}
+.bodyTimeline input[type="range"] {
+  width: 100%;
+  accent-color: var(--lime);
+}
+.recoverySettings {
+  margin-bottom: 16px;
+}
+.viewer:has(.flatView) .bodyHint {
+  display: none;
+}

@@ -812,7 +812,7 @@ h1,
   position: absolute;
   z-index: 5;
   pointer-events: none;
-  width: min(232px, calc(100% - 16px));
+  width: min(172px, calc(100% - 16px));
   padding: 14px;
   background: #121510f5;
   color: #c1c7bc;
@@ -830,14 +830,7 @@ h1,
 }
 .muscleTip span {
   display: block;
-  text-transform: capitalize;
   margin-top: 3px;
-}
-.muscleTip b {
-  color: var(--lime);
-  display: block;
-  margin: 7px 0 2px;
-  font-size: 15px;
 }
 @media (max-width: 1050px) {
   .home h1 {

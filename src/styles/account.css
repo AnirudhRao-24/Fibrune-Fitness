@@ -500,3 +500,59 @@ button.exit:hover {
 .targetPreview b {
   text-transform: none;
 }
+
+.setupPage {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: clamp(14px, 4vw, 48px);
+  background: radial-gradient(ellipse at 50% 10%, #293428, #141714 70%);
+}
+.setupCard {
+  width: min(100%, 660px);
+  border: 1px solid var(--rule);
+  border-radius: 18px;
+}
+.setupCard .wordmark {
+  margin: 0 0 20px;
+}
+.setupCard h1 {
+  font-size: clamp(26px, 5vw, 38px);
+  line-height: 1.12;
+}
+.setupCard fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+.setupCard .formGrid :is(input, select) {
+  width: 100%;
+}
+.setupOptions {
+  margin: 20px 0;
+  padding: 12px 0;
+  border-block: 1px solid var(--rule);
+}
+.setupOptions summary {
+  padding: 8px 4px;
+  font-size: 14px;
+}
+.setupOptions .formGrid {
+  margin-top: 16px;
+}
+@media (max-width: 540px) {
+  .setupCard {
+    padding: 19px;
+  }
+  .setupCard .formGrid :is(input, select) {
+    font-size: 16px;
+  }
+  .setupCard .formGrid label:has(select) {
+    grid-column: 1 / -1;
+  }
+  .setupCard .saveRow .primary {
+    width: 100%;
+    order: -1;
+  }
+}

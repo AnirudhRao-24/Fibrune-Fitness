@@ -5,6 +5,7 @@ import { Recipe } from "../features/nutrition/Recipe";
 import { Scanner } from "../features/nutrition/Scanner";
 import { Backup } from "../features/profile/Backup";
 import { Demo } from "../features/training/Demo";
+import { muscleLabel } from "../features/body/regions";
 import { gear } from "./data";
 import { type Workspace } from "./useWorkspace";
 
@@ -50,10 +51,10 @@ export function Dialogs({
       className="shade"
       onMouseDown={(e) => e.target === e.currentTarget && open("")}
     >
-      <article className="dialog" role="dialog">
-        <h2>
-          {modal}
-          <button className="link" onClick={() => open("")}>
+      <article className="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+        <h2 aria-labelledby="dialog-title">
+          <span id="dialog-title">{sel ? muscleLabel(sel.name) : modal}</span>
+          <button className="link" aria-label="Close" onClick={() => open("")}>
             <X />
           </button>
         </h2>
@@ -116,16 +117,17 @@ export function Dialogs({
         {modal === "Quick actions" && <Quick navigate={navigate} open={open} />}
         {sel && (
           <>
-            <h1>{sel.last ? sel.pct + "% estimated" : "No training logged"}</h1>
-            <p>
-              Last trained · {sel.last ? date(sel.last) : "No sessions"}
-              <br />
-              {sel.last > 0 &&
-                (sel.ready > shown
+            <h1>{sel.last ? sel.pct + "% estimated recovery" : "No training logged"}</h1>
+            {sel.last > 0 && (
+              <p>
+                Last trained · {date(sel.last)}
+                <br />
+                {sel.ready > shown
                   ? "Estimated time to 95% · " + outlook(sel.ready, shown)
-                  : "95% threshold reached")}
-            </p>
-            {sel.sides && (
+                  : "95% threshold reached"}
+              </p>
+            )}
+            {sel.last > 0 && sel.sides && (
               <p>
                 {["Left", "Right"]
                   .map(
@@ -175,42 +177,34 @@ export function Dialogs({
                 ))}
               </section>
             )}
-            <p>
-              95% is a tracking threshold for the whole muscle group. It cannot
-              confirm readiness or rule out injury. Compare it with soreness and
-              warm-up performance.
-            </p>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                save({
-                  rules: {
-                    ...d.rules,
-                    [sel.name]: Number(
-                      new FormData(e.currentTarget).get("hours"),
-                    ),
-                  },
-                });
-                open("");
-              }}
-            >
-              <label>
-                Personal baseline (hours)
-                <input
-                  name="hours"
-                  type="number"
-                  min="1"
-                  max="240"
-                  defaultValue={d.rules[sel.name]}
-                  required
-                />
-              </label>
-              <button>Apply recovery window</button>
-            </form>
-            <p>
-              The starting value is adjustable. Sets, reps, effort, muscle
-              involvement, sleep and experience affect this estimate.
-            </p>
+            <details className="recoverySettings">
+              <summary>Recovery settings</summary>
+              <p>
+                Use the 95% estimate alongside how you feel during warm-ups.
+                Sets, reps, effort, sleep and experience affect the estimate.
+              </p>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const hours = Number(new FormData(e.currentTarget).get("hours"));
+                  save({ rules: { ...d.rules, [sel.name]: hours } });
+                  open("");
+                }}
+              >
+                <label>
+                  Personal baseline (hours)
+                  <input
+                    name="hours"
+                    type="number"
+                    min="1"
+                    max="240"
+                    defaultValue={d.rules[sel.name]}
+                    required
+                  />
+                </label>
+                <button>Apply recovery window</button>
+              </form>
+            </details>
             <button
               onClick={() => {
                 find(sel.name);
@@ -250,7 +244,8 @@ export function Dialogs({
                   (e) =>
                     (!pinned || favorites.includes(e.name)) &&
                     (filter === "All equipment" || filter === e.equipment) &&
-                    (e.name + " " + Object.keys(e.weights).join(" "))
+                    [e.name, ...Object.keys(e.weights), ...Object.keys(e.weights).map(muscleLabel)]
+                      .join(" ")
                       .toLowerCase()
                       .includes(search.toLowerCase()),
                 )
@@ -260,7 +255,7 @@ export function Dialogs({
                       {e.name} · {e.equipment}
                     </summary>
                     <p>
-                      {e.primaryMuscles.join(", ")} · {e.pattern}
+                      {e.primaryMuscles.map(muscleLabel).join(", ")} · {e.pattern}
                     </p>
                     <Demo ex={e} />
                     <button className="link" onClick={() => preview(e)}>
@@ -347,7 +342,7 @@ export function Dialogs({
                     {["Equipment", "Primary", "Secondary"][i]}
                     <select name={["gear", "primary", "secondary"][i]}>
                       {opts.map((k) => (
-                        <option key={k}>{k}</option>
+                        <option key={k} value={k}>{i ? muscleLabel(k) : k}</option>
                       ))}
                     </select>
                   </label>

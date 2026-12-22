@@ -5,9 +5,9 @@ import * as T from "three";
 import detailed from "@anatomy?raw";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import compact from "../../../.generated/compact.dat?raw";
-import { color, outlook, type State } from "../../domain/engine";
+import { color, type State } from "../../domain/engine";
 import { Map2D } from "./Map2D";
-import { describe } from "./regions.ts";
+import { describe, muscleLabel } from "./regions.ts";
 
 function load(packed: string) {
   const split = packed.indexOf("\n");
@@ -68,14 +68,12 @@ export function Anatomy({
   state,
   heat = false,
   focus,
-  shown = Date.now(),
 
   pick,
 }: {
   state: State;
   heat?: boolean;
   focus?: Record<string, number>;
-  shown?: number;
 
   pick: (m: string) => void;
 }) {
@@ -84,9 +82,7 @@ export function Anatomy({
     data = useRef({ state, pick, heat, focus }),
     [flat, fallback] = useState(false),
     [hover, label] = useState("");
-  const detail = describe(hover),
-    group = state.find((v) => v.name === detail.region),
-    score = group?.sides?.[detail.side] || group;
+  const score = state.find((v) => v.name === hover);
 
   data.current = { state, pick, heat, focus };
   const request = useRef(() => {});
@@ -152,13 +148,28 @@ export function Anatomy({
     );
     surface.scale.copy(parts[0].scale);
     const colors = surface.geometry.getAttribute("color") as T.BufferAttribute;
-    const original = colors.array.slice(),
-      base = original.slice();
+    // A neutral palette keeps attention on the selected group and recovery colors.
+    const original = colors.array.slice();
+    for (let i = 0; i < original.length; i += 3) {
+      const gray = 28 + 0.55 * (original[i] * 0.21 + original[i + 1] * 0.72 + original[i + 2] * 0.07);
+      original[i] = gray;
+      original[i + 1] = gray;
+      original[i + 2] = gray;
+    }
+    const base = original.slice();
     const ranges = new Map<string, [number, number]>();
+    const regionRanges = new Map<string, [number, number][]>();
     let cursor = 0;
     for (const part of parts) {
       const end = cursor + part.geometry.getAttribute("position").count;
-      ranges.set(part.name, [cursor, end]);
+      const range: [number, number] = [cursor, end];
+      ranges.set(part.name, range);
+      const region = part.userData.region;
+      if (region) {
+        const group = regionRanges.get(region);
+        if (group) group.push(range);
+        else regionRanges.set(region, [range]);
+      }
       cursor = end;
     }
     const inverse = new T.Matrix4();
@@ -267,9 +278,7 @@ export function Anatomy({
       );
 
       ray.ray.applyMatrix4(inverse.copy(group.matrixWorld).invert());
-      let m = ray.intersectObjects(parts, false)[0]?.object.name;
-
-      return m && m != "base" ? m : "";
+      return (ray.intersectObjects(parts, false)[0]?.object.userData.region || "") as string;
     }
 
     let yaw = 0,
@@ -363,7 +372,7 @@ export function Anatomy({
         t = tip.current!;
       const ux = e.clientX - rect.left,
         uy = e.clientY - rect.top;
-      const width = Math.min(232, rect.width - 16);
+      const width = Math.min(172, rect.width - 16);
       t.style.left =
         Math.max(
           8,
@@ -376,8 +385,8 @@ export function Anatomy({
         Math.max(
           0,
           Math.min(
-            rect.height - 175,
-            rect.width < 510 ? (uy > 190 ? uy - 186 : uy + 22) : uy - 50,
+            rect.height - 72,
+            rect.width < 510 ? (uy > 92 ? uy - 84 : uy + 22) : uy - 42,
           ),
         ) + "px";
     }
@@ -471,9 +480,7 @@ export function Anatomy({
           tapX = e.clientX;
           tapY = e.clientY;
         }
-        const id = hit(e);
-
-        const region = id && describe(id).region;
+        const region = hit(e);
         if (region)
           timer = window.setTimeout(
             () => {
@@ -484,11 +491,6 @@ export function Anatomy({
             },
             e.pointerType === "touch" ? 310 : 260,
           );
-        else if (id) {
-          positionTip(e);
-          over = id;
-          label(id);
-        }
       }
     };
 
@@ -560,7 +562,7 @@ export function Anatomy({
             const group = data.current.state.find(
               (s) => s.name === part.userData.region,
             );
-            const region = group?.sides?.[describe(part.name).side] || group;
+            const region = group?.sides?.[part.userData.side] || group;
             if (!region || (!region.last && !data.current.focus)) continue;
             const [start, end] = ranges.get(part.name)!;
             const c = new T.Color(
@@ -582,24 +584,17 @@ export function Anatomy({
         highlighted = "";
       }
       if (highlighted !== over) {
-        if (highlighted) {
-          const [start, end] = ranges.get(highlighted)!;
+        for (const [start, end] of regionRanges.get(highlighted) ?? []) {
           colors.array.set(base.subarray(start * 3, end * 3), start * 3);
           colors.addUpdateRange(start * 3, (end - start) * 3);
         }
         if (over) {
-          const [start, end] = ranges.get(over)!;
-          const stat = data.current.state.find(
-            (v) => v.name === describe(over).region,
-          );
-          const tint = new T.Color(
-            !data.current.heat && stat && stat.f > 0.05
-              ? color(stat.f)
-              : "#c2fc36",
-          );
-          for (let k = start; k < end; k++)
-            colors.setXYZ(k, tint.r, tint.g, tint.b);
-          colors.addUpdateRange(start * 3, (end - start) * 3);
+          const tint = new T.Color("#c2fc36");
+          for (const [start, end] of regionRanges.get(over) ?? []) {
+            for (let k = start; k < end; k++)
+              colors.setXYZ(k, tint.r, tint.g, tint.b);
+            colors.addUpdateRange(start * 3, (end - start) * 3);
+          }
         }
         highlighted = over;
         colors.needsUpdate = true;
@@ -633,42 +628,22 @@ export function Anatomy({
     };
   }, [flat]);
 
-  const date = (t: number) =>
-    new Date(t).toLocaleString(undefined, {
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    });
   return (
     <div className="stage">
       <div className="viewport" ref={host}>
         {flat && (
           <div className="flatView">
-            <Map2D state={state} weights={focus || (!heat ? {} : undefined)} />
-            <p>2D view · Select a group below</p>
+            <Map2D state={state} weights={focus} heat={heat} onPick={pick} />
           </div>
         )}
         <div role="tooltip" className="muscleTip" hidden={!hover} ref={tip}>
-          <strong>{detail.name}</strong>
-          <span>
-            {[detail.side, detail.region || "No tracked recovery group"]
-              .filter(Boolean)
-              .join(" · ")}
-          </span>
-          {score && !score.last && <div>No training logged</div>}
-          {!!score?.last && (
-            <>
-              <b>Group estimate · {score.pct}%</b>
-              <div>
-                Last trained · {score.last ? date(score.last) : "No sessions"}
-              </div>
-              <div>
-                {score.ready > shown
-                  ? "To 95% · " + outlook(score.ready, shown)
-                  : "95% threshold reached"}
-              </div>
-            </>
+          <strong>{muscleLabel(hover)}</strong>
+          {focus ? (
+            focus[hover] > 0 && (
+              <span>{focus[hover] === 1 ? "Primary" : "Assisting"}</span>
+            )
+          ) : (
+            !!score?.last && <span>{score.pct}% estimated recovery</span>
           )}
         </div>
       </div>

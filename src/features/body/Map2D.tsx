@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import packed from "../../../.generated/flat.dat?raw";
 
 import { muscles, type State } from "../../domain/engine";
+import { muscleLabel } from "./regions";
 // Orthographic front and rear projections. Cache one visible group ID,
 // side and lighting value per pixel for lightweight redraws and picking.
 const w = 600,
@@ -30,15 +31,20 @@ let cache: ReturnType<typeof project> | undefined;
 export function Map2D({
   state,
   weights,
+  heat = true,
+  onPick,
 }: {
   state: State;
   weights?: Record<string, number>;
+  heat?: boolean;
+  onPick?: (region: string) => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null),
     [pick, set] = useState("");
   useEffect(() => {
-    const ctx = ref.current!.getContext("2d")!,
-      img = ctx.createImageData(w, h);
+    const ctx = ref.current?.getContext("2d");
+    if (!ctx) return;
+    const img = ctx.createImageData(w, h);
     const { id, shade, side } = (cache ??= project());
     const colors = muscles.map((m, i) =>
       [-1, 0, 1].map((sign) => {
@@ -47,7 +53,7 @@ export function Map2D({
           state[i];
         if (weights && weights[m])
           return weights[m] === 1 ? [193, 251, 88] : [121, 197, 255];
-        if (!weights && score?.last)
+        if (!weights && heat && score?.last)
           return score.pct >= 95
             ? [153, 222, 169]
             : score.pct >= 65
@@ -63,24 +69,30 @@ export function Map2D({
       img.data[4 * i + 3] = 255;
     }
     ctx.putImageData(img, 0, 0);
-  }, [state, weights]);
-  function select(e: React.PointerEvent<HTMLCanvasElement>) {
+  }, [state, weights, heat]);
+
+  function hit(event: React.MouseEvent<HTMLCanvasElement>) {
     if (!cache) return;
-    const rect = e.currentTarget.getBoundingClientRect(),
-      j =
-        Math.floor(((e.clientY - rect.top) * h) / rect.height) * w +
-        Math.floor(((e.clientX - rect.left) * w) / rect.width);
-    const i = cache.id[j],
-      side = cache.side[j] === 1 ? "Left" : cache.side[j] === -1 ? "Right" : "",
-      score = state[i]?.sides?.[side] || state[i];
-    if (score)
-      set(
-        side +
-          " " +
-          muscles[i] +
-          " · " +
-          (score.last ? score.pct + "% estimated" : "Untracked"),
-      );
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = Math.floor(((event.clientX - rect.left) * w) / rect.width);
+    const y = Math.floor(((event.clientY - rect.top) * h) / rect.height);
+    if (x < 0 || x >= w || y < 0 || y >= h) return;
+    const pixel = y * w + x;
+    const i = cache.id[pixel];
+    const region = muscles[i];
+    if (!region) return;
+    const side = cache.side[pixel] === 1 ? "Left" : cache.side[pixel] === -1 ? "Right" : "";
+    return { region, score: state[i]?.sides?.[side] || state[i] };
+  }
+
+  function showLabel(event: React.MouseEvent<HTMLCanvasElement>) {
+    const match = hit(event);
+    if (!match) {
+      set("");
+      return;
+    }
+    const name = muscleLabel(match.region);
+    set(match.score?.last ? name + " · " + match.score.pct + "% estimated recovery" : name);
   }
   return (
     <div className="mapStudy">
@@ -90,17 +102,23 @@ export function Map2D({
         ref={ref}
         role="img"
         aria-label="Front and back muscle map"
-        onPointerMove={select}
-        onPointerDown={select}
+        onPointerMove={showLabel}
+        onPointerLeave={() => set("")}
+        onClick={(event) => {
+          showLabel(event);
+          const match = hit(event);
+          if (match) onPick?.(match.region);
+        }}
       />
       <div>
-        <strong>{pick || "Explore muscle groups"}</strong>
-        <small>
-          {weights
-            ? "Lime · primary\nBlue · assisting"
-            : "Green · 95%+\nAmber · 65–94%\nCoral · below 65%"}
-        </small>
-        <small>Tap or hover for details</small>
+        <strong>{pick || (onPick ? "2D body map" : "Explore muscle groups")}</strong>
+        {(weights || (heat && !onPick)) && (
+          <small>
+            {weights
+              ? "Lime · primary\nBlue · assisting"
+              : "Green · 95%+\nAmber · 65–94%\nCoral · below 65%"}
+          </small>
+        )}
       </div>
     </div>
   );

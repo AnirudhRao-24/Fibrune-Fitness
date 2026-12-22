@@ -22,16 +22,38 @@ const mapping: Record<string, RegExp> = {
   neck: /Sternocleidomastoid|Scalenus|Splenius|Capitis|Cervicis|CervicalRotator|Platysma|LongusColli|LevatorScapulae/,
 };
 
+const gymNames: Record<string, string> = {
+  chest: "Chest",
+  shoulders: "Shoulders",
+  biceps: "Biceps",
+  triceps: "Triceps",
+  forearms: "Forearms",
+  abdominals: "Abs",
+  lats: "Lats",
+  traps: "Traps",
+  "middle back": "Mid back",
+  "lower back": "Lower back",
+  glutes: "Glutes",
+  quadriceps: "Quads",
+  hamstrings: "Hamstrings",
+  calves: "Calves",
+  neck: "Neck",
+  adductors: "Inner thighs",
+  abductors: "Outer hips",
+};
+
+export const gymRegions = Object.keys(gymNames);
+
+export function muscleLabel(region: string) {
+  return gymNames[region] ?? region;
+}
+
 export function describe(raw: string) {
   const side = raw.endsWith("_SX")
     ? "Left"
     : raw.endsWith("_DX")
       ? "Right"
       : "";
-  const name = raw
-    .replace(/_(DX|SX)$/, "")
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .replace(/ Of /g, " of ");
   const region = Object.keys(mapping).find((key) => mapping[key].test(raw));
-  return { name, side, region };
+  return { side, region };
 }

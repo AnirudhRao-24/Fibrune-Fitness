@@ -1,19 +1,13 @@
-import {
-  ArrowRight,
-  ChevronDown,
-  ChevronRight,
-  Dumbbell,
-  Plus,
-} from "lucide-react";
+import { ArrowRight, Dumbbell } from "lucide-react";
 import React from "react";
-import { type Workspace } from "../../app/useWorkspace";
-import { date, fmt } from "../../components/fields";
-
-import { outlook } from "../../domain/engine";
+import type { Workspace } from "../../app/useWorkspace";
+import { date } from "../../components/fields";
+import { gymRegions, muscleLabel } from "./regions";
 
 const Anatomy = React.lazy(() =>
   import("./Anatomy").then((module) => ({ default: module.Anatomy })),
 );
+
 export function BodyPage({
   tab,
   heat,
@@ -22,31 +16,26 @@ export function BodyPage({
   focus,
   showMovement,
   open,
-  all,
-  expand,
   shown,
   state,
-  sorted,
-  tracked,
-  avg,
-  ready,
-  intake,
-  target,
+  log,
   navigate,
   warm,
 }: Workspace) {
+  const tracked = log.length > 0;
+  const groups = gymRegions.map((region) =>
+    state.find((group) => group.name === region)!,
+  );
+
   return (
-    <section
-      className="atlas"
-      style={{ display: tab === 0 ? undefined : "none" }}
-    >
-      <section className="viewer">
+    <section className="atlas" hidden={tab !== 0}>
+      <section className="viewer" aria-label="Interactive body model">
         <div aria-hidden="true" className="scrollEdges" />
         {(tab === 0 || warm) && (
           <React.Suspense
             fallback={
               <div className="loadBody" role="status">
-                Opening muscle map…
+                Opening body model…
               </div>
             }
           >
@@ -54,7 +43,6 @@ export function BodyPage({
               state={state}
               pick={open}
               heat={heat}
-              shown={shown}
               focus={focus?.weights}
             />
           </React.Suspense>
@@ -63,133 +51,89 @@ export function BodyPage({
           {focus ? (
             <div className="exerciseKey">
               <b>{focus.name}</b>
-              <span>Primary · {focus.primaryMuscles.join(", ")}</span>
+              <span>
+                Primary · {focus.primaryMuscles.map(muscleLabel).join(", ")}
+              </span>
               {focus.secondaryMuscles.length > 0 && (
-                <span> / Secondary · {focus.secondaryMuscles.join(", ")}</span>
+                <span>
+                  Assisting ·{" "}
+                  {focus.secondaryMuscles.map(muscleLabel).join(", ")}
+                </span>
               )}
               <button className="link" onClick={() => showMovement(undefined)}>
                 Back to recovery
               </button>
             </div>
           ) : (
-            <>
-              {heat && (
-                <div>
-                  Low fatigue <i /> High fatigue
-                </div>
-              )}
-              <label>
-                {offset ? date(shown) : "Now"}{" "}
-                <input
-                  type="range"
-                  aria-label="Hours from now"
-                  min="-168"
-                  max="168"
-                  step="1"
-                  value={offset}
-                  onChange={(e) => shift(+e.target.value)}
-                />
-              </label>
-              {offset !== 0 && (
-                <button className="link" onClick={() => shift(0)}>
-                  Reset to now
-                </button>
-              )}
-            </>
+            <span className="bodyHint">
+              Select a muscle to see its recovery.
+            </span>
           )}
         </div>
       </section>
       <section className="report">
-        <div className="score">
-          <div>
-            <small>Estimated recovery</small>
-            <div className="big">
-              {tracked.length ? (
-                <>
-                  {avg}
-                  <em>%</em>
-                </>
-              ) : (
-                "—"
-              )}
-            </div>
-          </div>
-          <div className="status">
-            <span>{tracked.length ? "Time to 95%" : "No training logged"}</span>
-            <p>
-              {tracked.length
-                ? ready + " of " + tracked.length + " groups at 95% or higher"
-                : "Log a workout to see recovery by muscle."}
-            </p>
-          </div>
-        </div>
-        <div className="ruler">
-          {Array.from({ length: 60 }, (_, i) => (
-            <i
-              style={{
-                background: i < avg * 0.6 ? "var(--lime)" : "#393c39",
-              }}
-              key={i}
-            />
-          ))}
-        </div>
         <div className="sectionbar">
           <h2>Muscle groups</h2>
-          <button className="link" onClick={() => expand(!all)}>
-            {all ? "Show less" : "All 17"}
-            <ChevronDown />
-          </button>
         </div>
-        {(all ? sorted : sorted.slice(0, 6)).map((s) => (
-          <button className="muscle" key={s.name} onClick={() => open(s.name)}>
-            <i
-              style={{
-                background:
-                  s.pct < 30
-                    ? "#f34e43"
-                    : s.pct < 60
-                      ? "#ff9655"
-                      : s.pct < 85
-                        ? "#e9bf67"
-                        : "#c2c9bb",
-              }}
-            />
-            <span>{s.name}</span>
-            <small>{!s.last ? "Untracked" : outlook(s.ready, shown)}</small>
-            <b>{s.last ? s.pct + "%" : "—"}</b>
-            <ChevronRight />
-          </button>
-        ))}
+        <p className="muscleIntro">
+          {focus
+            ? "See which muscles this exercise works."
+            : tracked
+              ? "Select a muscle for your recovery estimate."
+              : "Log a workout to see recovery by muscle."}
+        </p>
+        <div className="musclePicker">
+          {groups.map((group) => {
+            const weight = focus?.weights[group.name];
+            return (
+              <button
+                className="muscle"
+                key={group.name}
+                onClick={() => open(group.name)}
+              >
+                <span>{muscleLabel(group.name)}</span>
+                {focus
+                  ? !!weight && (
+                      <b
+                        className={
+                          weight === 1 ? "primaryMuscle" : "assistingMuscle"
+                        }
+                        aria-label={weight === 1 ? "Primary" : "Assisting"}
+                      >
+                        ●
+                      </b>
+                    )
+                  : !!group.last && <b>{group.pct}%</b>}
+              </button>
+            );
+          })}
+        </div>
+        {tracked && !focus && (
+          <details className="bodyTimeline">
+            <summary>
+              Recovery timeline{offset ? " · " + date(shown) : ""}
+            </summary>
+            <label>
+              {offset ? date(shown) : "Now"}
+              <input
+                type="range"
+                aria-label="Hours from now"
+                min="-168"
+                max="168"
+                value={offset}
+                onChange={(event) => shift(Number(event.target.value))}
+              />
+            </label>
+            {offset !== 0 && (
+              <button className="link" onClick={() => shift(0)}>
+                Reset to now
+              </button>
+            )}
+          </details>
+        )}
         <button className="primary train" onClick={() => navigate(1)}>
-          <Dumbbell />
-          Log workout
-          <ArrowRight />
+          <Dumbbell /> Log workout <ArrowRight />
         </button>
-        <div className="sectionbar">
-          <h2>Nutrition</h2>
-          <button className="link" onClick={() => navigate(2)}>
-            <Plus />
-            Log meal
-          </button>
-        </div>
-        <div className="fuel">
-          {(["kcal", "protein", "carbs", "fat"] as const).map((k) => (
-            <div key={k}>
-              <small>{k === "kcal" ? "Energy" : k}</small>
-              <b>{fmt(intake[k])}</b> <span>{k === "kcal" ? "kcal" : "g"}</span>
-              <div>
-                <div
-                  style={{
-                    width:
-                      (target[k]
-                        ? Math.min(100, (intake[k] / target[k]) * 100)
-                        : 0) + "%",
-                  }}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
       </section>
     </section>
   );

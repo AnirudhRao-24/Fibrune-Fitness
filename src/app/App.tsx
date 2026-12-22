@@ -130,7 +130,7 @@ export function App({
                   checked={heat}
                   onChange={(e) => setHeat(e.target.checked)}
                 />
-                Fatigue map
+                Color by recovery
               </label>
             )
           ) : tab === 1 ? (
@@ -176,16 +176,12 @@ export function App({
           <ProfilePage
             p={p}
 
-            setup={!!d.setup}
             account={account}
             gear={gear}
             goals={goals}
             backup={() => open("Backup & export")}
             logout={logout}
-            commit={(next) => {
-              save({ p: next, setup: false });
-              if (d.setup) navigate(3);
-            }}
+            commit={(next) => save({ p: next })}
           />
         )}
         {notice && (

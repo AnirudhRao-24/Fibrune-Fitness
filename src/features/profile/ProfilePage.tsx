@@ -12,6 +12,8 @@ import { useState } from "react";
 import notices from "../../../licenses/Attribution.txt?raw";
 import { hasTargets, targets, type Profile } from "../../domain/engine";
 import type { Account } from "../../storage/vault";
+import { ActivityLevel } from "./ActivityLevel";
+import { MeasurementFields } from "./Measurements";
 
 const groups = ["Personal", "Training", "Nutrition", "Account"];
 const icons = [UserRound, Dumbbell, Utensils, ShieldCheck];
@@ -24,7 +26,6 @@ export function ProfilePage({
   gear,
   goals,
 
-  setup,
 }: {
   p: Profile;
   account: Account;
@@ -34,13 +35,11 @@ export function ProfilePage({
   gear: string[];
   goals: string[];
 
-  setup: boolean;
 }) {
   const [tab, select] = useState(0),
     [draft, edit] = useState({ ...p, name: p.name }),
     [message, note] = useState("");
-  const imperial = draft.units === "Imperial",
-    target = targets(draft);
+  const target = targets(draft);
   function patch(x: Partial<Profile>) {
     edit({ ...draft, ...x });
     note("");
@@ -66,27 +65,25 @@ export function ProfilePage({
     title: string,
     min: number,
     max: number,
-    factor = 1,
   ) {
     return (
       <label>
         {title}
         <input
-          key={key + draft.units}
           type="number"
           placeholder={key === "offset" ? "No adjustment" : "Optional"}
           step={key === "age" ? 1 : "any"}
-          min={+(min * factor).toFixed(3)}
-          max={+(max * factor).toFixed(3)}
+          min={min}
+          max={max}
           defaultValue={
-            !draft[key] ? "" : +(Number(draft[key]) * factor).toFixed(3)
+            !draft[key] ? "" : Number(draft[key])
           }
           onChange={(e) =>
             patch({
               [key]:
                 key === "bodyFat"
                   ? e.target.value
-                  : Number(e.target.value) / factor,
+                  : Number(e.target.value),
             })
           }
         />
@@ -129,11 +126,6 @@ export function ProfilePage({
         </button>
       </aside>
       <article className="editor">
-        {setup && (
-          <p className="intro">
-            Add what you want to track. You can fill in the rest later.
-          </p>
-        )}
         {account.guest && (
           <p className="intro">
             Guest changes stay in this tab. Export a backup before you log out.
@@ -174,22 +166,8 @@ export function ProfilePage({
               </label>
               {numeric("age", "Age (years)", 18, 110)}
               {choices("sex", "Sex for calorie estimate", ["Male", "Female"])}
-              {choices("units", "Measurement system", ["Metric", "Imperial"])}
               {numeric("bodyFat", "Body fat (% optional)", 1, 99)}
-              {numeric(
-                "height",
-                imperial ? "Height (in)" : "Height (cm)",
-                100,
-                250,
-                imperial ? 1 / 2.54 : 1,
-              )}
-              {numeric(
-                "weight",
-                imperial ? "Weight (lb)" : "Weight (kg)",
-                30,
-                350,
-                imperial ? 2.20462 : 1,
-              )}
+              <MeasurementFields profile={draft} patch={patch} />
             </div>
           </section>
           <section hidden={tab !== 1} onInvalidCapture={() => select(1)}>
@@ -239,11 +217,31 @@ export function ProfilePage({
               Adjust the result using the daily calorie offset.
             </p>
             <div className="formGrid">
-              {numeric("activity", "Activity factor (1–2.5)", 1, 2.5)}
+              <ActivityLevel value={draft.activity} onChange={(activity) => patch({ activity })} />
               {numeric("offset", "Daily offset (kcal)", -800, 800)}
               {numeric("protein", "Protein (g/kg)", 0.1, 4)}
               {numeric("fat", "Fat (g/kg)", 0.1, 3)}
             </div>
+            <details className="setupOptions">
+              <summary>Custom activity factor</summary>
+              <div className="formGrid">
+                <label>
+                  Activity factor (1–2.5)
+                  <input
+                    type="number"
+                    step="any"
+                    min="1"
+                    max="2.5"
+                    value={draft.activity || ""}
+                    onChange={(event) => patch({ activity: Number(event.target.value) })}
+                    onInvalid={(event) => {
+                      const details = event.currentTarget.closest("details");
+                      if (details) details.open = true;
+                    }}
+                  />
+                </label>
+              </div>
+            </details>
             {hasTargets(draft) && (
               <p>
                 Resting energy · {Math.round(target.bmr)} kcal
@@ -307,7 +305,7 @@ export function ProfilePage({
                 )}
                 <button className="primary">
                   <Check />
-                  {setup ? "Save profile" : "Save changes"}
+                  Save changes
                 </button>
               </div>
             </>

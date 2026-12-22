@@ -32,7 +32,7 @@ Check that Node reports v24 or newer. The first install downloads the locked dep
 
 ### 3. Check the app
 
-Choose **Continue as guest** for a temporary session. Open **Body** and drag the figure to rotate it. Select a muscle to inspect it. Try **Log workout → Add exercise** to check the exercise catalog. Create a local account before saving a long-term journal.
+Sign up for a local account or choose **Continue as guest** for a temporary session. On your first visit, enter your age, height, weight and activity level to set up your fitness profile. Open **Body**, drag to rotate the model, and select a muscle on the model or in the list. Try **Log workout → Add exercise** to check the exercise catalog.
 
 Press **Ctrl+C** to stop the development server. To restart, open the same folder and run `npm run dev`. After pulling dependency changes, rerun `npm ci`.
 
