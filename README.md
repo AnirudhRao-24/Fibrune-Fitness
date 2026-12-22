@@ -67,6 +67,24 @@ The build generates assets and checks TypeScript before creating the following o
 
 Data stays in the browser profile and site where you entered it. Development, preview, standalone files and other devices have separate storage. Use the same address and browser each time. Before clearing site data or switching locations, open **Backup & export** and save a JSON backup privately. Restore it into a local account at the destination. Restoring replaces that journal. Backups contain unencrypted personal information. Keep them outside the repository.
 
+## Firebase sign-in
+
+1. In the Firebase console, open or create a project and add a Web app under **Project settings → Your apps**.
+2. In **Authentication → Sign-in method**, enable **Google** and select a support email. Enable **Email/Password** if you also want Firebase email sign-in and password reset.
+3. In **Authentication → Settings → Authorized domains**, add the host serving Fibrune. For a development project, add `localhost` or `127.0.0.1` if you use it. For a hosted build, add its HTTPS hostname.
+4. Copy `.env.example` to `.env.local` and fill in the four public Web app values from step 1. If enabled in step 2, set `VITE_FIREBASE_EMAIL_PASSWORD=true`.
+5. Restart the development server and open its localhost address. For hosting, rebuild with `npm run build:mobile` and serve `dist/mobile/` over HTTPS. Test **Continue with Google** in a browser tab.
+
+Google sign-in uses a browser pop-up. The standalone HTML file and the Android APK's embedded WebView support local accounts and guest mode. Native Android Google sign-in needs a separate Credential Manager integration. See [Firebase's web guide](https://firebase.google.com/docs/auth/web/google-signin) and [Google's platform guidance](https://developers.google.com/identity/siwg/best-practices).
+
+Firebase Authentication manages identity. A Firebase account opens a journal scoped to its user ID in this browser's IndexedDB, while existing local password accounts retain their encrypted journals. Matching email addresses do not link journals automatically. Export a backup from the old account and restore it after signing in to move your journal.
+
+### Cloud database recommendation
+
+Use [Cloud Firestore](https://firebase.google.com/docs/firestore/rtdb-vs-firestore) for future sync of fitness profiles, workout sessions, meals, check-ins and plans. Give each entry its own document under the owning Firebase UID, such as `users/{uid}/workouts/{workoutId}`. Use [Cloud Storage for Firebase](https://firebase.google.com/docs/storage) for progress photos, with their metadata in Firestore. This keeps photos and growing journals out of individual documents.
+
+Before enabling sync, implement and test owner-only [security rules](https://firebase.google.com/docs/rules/basics), decide how offline edits from two devices merge, and monitor [Firestore read, write and storage costs](https://firebase.google.com/docs/firestore/pricing). This build only uses Firebase for sign-in and keeps workout and meal data on the device.
+
 ## Working on the code
 
 | Path | Purpose |

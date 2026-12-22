@@ -2,32 +2,114 @@ import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from "lucide-react";
 import { useState } from "react";
 import logo from "../../../assets/branding/icon-192.png";
 import { Sculpture } from "../../components/Sculpture";
-import { guest, login, type Account } from "../../storage/vault";
+import { guest, login } from "../../storage/vault";
+import type { SessionAccount } from "../../storage/session";
+import {
+  firebaseEmailLogin,
+  loginWithGoogle,
+  resetFirebasePassword,
+} from "./firebaseAuth";
+import {
+  firebaseAvailable,
+  firebaseEmailEnabled,
+  googleUnavailableMessage,
+} from "./firebaseConfig";
+import { GoogleIcon } from "./GoogleIcon";
 
-export function SignIn({ enter }: { enter: (s: Account) => void }) {
+function signInMessage(cause: unknown) {
+  const code =
+    cause instanceof Error && "code" in cause ? cause.code : undefined;
+  switch (code) {
+    case "auth/popup-closed-by-user":
+    case "auth/cancelled-popup-request":
+      return "Google sign-in was closed. Try again when you’re ready.";
+    case "auth/popup-blocked":
+      return "Allow pop-ups for Fibrune or open this page in a browser tab and try again.";
+    case "auth/unauthorized-domain":
+      return "This address needs to be added to Firebase Authentication’s authorized domains.";
+    case "auth/network-request-failed":
+      return "Could not reach Firebase. Check your connection and try again.";
+    case "auth/operation-not-allowed":
+      return "This sign-in method needs to be enabled in Firebase Authentication.";
+    case "auth/configuration-not-found":
+      return "Open Authentication in the Firebase Console and finish setting up the Google provider.";
+    case "auth/email-already-in-use":
+    case "auth/account-exists-with-different-credential":
+      return "Try the sign-in method you used to create this account.";
+    case "auth/invalid-credential":
+    case "auth/wrong-password":
+    case "auth/user-not-found":
+      return "Check your email address and password, then try again.";
+    case "auth/weak-password":
+      return "Choose a password that meets the minimum requirements.";
+    case "auth/too-many-requests":
+      return "Please wait a moment before trying to sign in again.";
+    default:
+      return typeof code === "string" && code.startsWith("auth/")
+        ? "Firebase sign-in could not finish. Check your project settings and try again."
+        : cause instanceof Error
+          ? cause.message
+          : "Sign-in failed. Check your browser storage and try again.";
+  }
+}
+
+export function SignIn({
+  enter,
+  initialError = "",
+}: {
+  enter: (session: SessionAccount) => void;
+  initialError?: string;
+}) {
+  const firebaseEmail = firebaseAvailable() && firebaseEmailEnabled;
   const [signup, mode] = useState(false),
+    [cloud, setCloud] = useState(firebaseEmail),
     [show, reveal] = useState(false),
     [busy, wait] = useState(false),
-    [error, note] = useState("");
+    [error, note] = useState(initialError),
+    [status, announce] = useState("");
   const legacy =
+    !cloud &&
     !!localStorage.getItem("myotwin") &&
     !localStorage.getItem("fibrune.imported");
   function switchMode() {
     mode(!signup);
     note("");
+    announce("");
     reveal(false);
   }
-  async function run(fn: () => Promise<Account>) {
+  async function run(fn: () => Promise<SessionAccount>) {
     wait(true);
     note("");
+    announce("");
     try {
       enter(await fn());
     } catch (e) {
-      note(
-        e instanceof Error
-          ? e.message
-          : "Sign-in failed. Allow browser storage and try again.",
+      note(signInMessage(e));
+      wait(false);
+    }
+  }
+  async function reset(form: HTMLFormElement | null) {
+    const email = form?.elements.namedItem("email");
+    if (!(email instanceof HTMLInputElement) || !email.reportValidity()) return;
+    note("");
+    announce("");
+    wait(true);
+    try {
+      await resetFirebasePassword(email.value);
+      announce(
+        "If this address has an account, check your inbox for a reset link.",
       );
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "auth/user-not-found"
+      )
+        announce(
+          "If this address has an account, check your inbox for a reset link.",
+        );
+      else note(signInMessage(error));
+    } finally {
       wait(false);
     }
   }
@@ -58,9 +140,31 @@ export function SignIn({ enter }: { enter: (s: Account) => void }) {
           <h2>{signup ? "Create your account" : "Welcome back"}</h2>
           <p>
             {signup
-              ? "Save your workouts and recovery history in this browser."
+              ? cloud
+                ? "Create a Firebase account to sign in with email."
+                : "Save your workouts and recovery history in this browser."
               : "Log in to your Fibrune profile on this device."}
           </p>
+          <button
+            type="button"
+            disabled={busy}
+            className="googleSignIn"
+            onClick={() => {
+              if (firebaseAvailable()) void run(loginWithGoogle);
+              else {
+                announce("");
+                note(googleUnavailableMessage());
+              }
+            }}
+          >
+            <GoogleIcon />
+            Continue with Google
+          </button>
+          <div className="divider">
+            {cloud ? "or use email" : "or use a local account"}
+          </div>
+          {error && <div role="alert">{error}</div>}
+          {status && <p role="status">{status}</p>}
           <form
             key={String(signup)}
             onSubmit={(e) => {
@@ -72,6 +176,16 @@ export function SignIn({ enter }: { enter: (s: Account) => void }) {
               if (signup && !name) return note("Enter a display name.");
               if (signup && password !== f.get("confirm"))
                 return note("The passwords don’t match.");
+              if (cloud) {
+                void run(() =>
+                  firebaseEmailLogin(
+                    email,
+                    password,
+                    signup ? name : undefined,
+                  ),
+                );
+                return;
+              }
               run(async () => {
                 let previous;
                 if (signup && f.get("import")) {
@@ -178,13 +292,22 @@ export function SignIn({ enter }: { enter: (s: Account) => void }) {
                 unencrypted browser copy will remain.
               </label>
             )}
-            {signup && (
+            {signup && !cloud && (
               <small>
                 Use a unique password. There’s no email verification or password
                 reset for local accounts.
               </small>
             )}
-            {error && <div role="alert">{error}</div>}
+            {cloud && !signup && (
+              <button
+                className="link resetPassword"
+                type="button"
+                disabled={busy}
+                onClick={(event) => void reset(event.currentTarget.form)}
+              >
+                Forgot password?
+              </button>
+            )}
             <button className="primary" disabled={busy}>
               {busy ? "Please wait…" : signup ? "Create account" : "Log in"}
               <ArrowRight />
@@ -196,6 +319,24 @@ export function SignIn({ enter }: { enter: (s: Account) => void }) {
               {signup ? "Log in" : "Sign up"}
             </button>
           </div>
+          {firebaseEmail && (
+            <button
+              className="link accountMode"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setCloud(!cloud);
+                mode(false);
+                reveal(false);
+                note("");
+                announce("");
+              }}
+            >
+              {cloud
+                ? "Use an existing local account"
+                : "Use Firebase email sign-in"}
+            </button>
+          )}
           <div className="divider">or</div>
           <button disabled={busy} className="guest" onClick={() => run(guest)}>
             <UserRound />

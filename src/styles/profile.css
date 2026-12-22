@@ -1,0 +1,225 @@
+.signBox .googleSignIn {
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  gap: 12px;
+  border: 1px solid #dce1da;
+  border-radius: 9px;
+  background: #fff;
+  color: #202124;
+  text-transform: none;
+  font-weight: 600;
+}
+.signBox .googleSignIn:not(:disabled):hover {
+  background: #eef2ed;
+  border-color: #c4d5b7;
+  color: #202124;
+}
+.googleSignIn svg {
+  width: 20px;
+  height: 20px;
+}
+.signBox .resetPassword {
+  justify-self: end;
+}
+.signBox .accountMode {
+  width: 100%;
+  margin-block: 8px 0;
+}
+
+.profilePage {
+  display: grid;
+  gap: 18px;
+}
+.profilePage .toolShelf {
+  margin-block: 0;
+}
+.profileHero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(16px, 3vw, 30px);
+  padding: clamp(20px, 4.5vw, 50px);
+  border: 1px solid #3b4935;
+  border-radius: 19px;
+  background:
+    radial-gradient(ellipse at 12% 28%, #364d27 0%, transparent 60%),
+    linear-gradient(130deg, #1e271e 0%, #191f1a 75%);
+  box-shadow: 0 20px 45px #05080535;
+}
+.profileAvatar {
+  display: grid;
+  place-items: center;
+  inline-size: clamp(62px, 9vw, 94px);
+  aspect-ratio: 1;
+  border: 1px solid #9db57a;
+  border-radius: 22px;
+  background: linear-gradient(150deg, #374e29, #202a18);
+  color: #e8ffc6;
+  box-shadow:
+    inset 0 1px #dfffab55,
+    0 0 30px #a7df4b1f;
+  font:
+    600 clamp(28px, 5vw, 43px)/1 "Barlow Condensed",
+    sans-serif;
+  letter-spacing: 0.06em;
+}
+.profileName h2 {
+  margin: 0;
+  font:
+    600 clamp(31px, 5vw, 54px)/1 "Barlow Condensed",
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.profileName p {
+  margin: 6px 0 0;
+  color: #c4cec0;
+  overflow-wrap: anywhere;
+}
+.profileProvider {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+  color: #d1e4c5;
+  font-size: 12px;
+}
+.profileProvider svg {
+  width: 15px;
+  height: 15px;
+}
+.profileActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.profileActions button {
+  min-height: 44px;
+}
+.profileStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.profileStats > :is(button, div) {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: 17px;
+  text-align: left;
+  text-transform: none;
+  background: #1b221b;
+  border: 1px solid #394438;
+  border-radius: 12px;
+}
+.profileStats svg {
+  color: var(--lime);
+  margin-top: 2px;
+}
+.profileStats small {
+  font-size: 12px;
+  color: #bcc9ba;
+}
+.profileStats strong {
+  display: block;
+  margin-top: 5px;
+  line-height: 1.2;
+  font-size: clamp(16px, 2.4vw, 24px);
+  overflow-wrap: anywhere;
+}
+.profileTabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  padding: 5px;
+  border-radius: 13px;
+  border: 1px solid #384335;
+  background: #171c17;
+}
+.profileTabs button {
+  min-height: 46px;
+  color: #c9d4c6;
+  background: transparent;
+  border: 1px solid transparent;
+}
+.profileTabs button[aria-pressed="true"] {
+  color: var(--lime);
+  background: #2d3b25;
+  border-color: #4c6340;
+}
+.profileEditor {
+  background: #1a211a;
+  border: 1px solid #394438;
+  border-radius: 17px;
+}
+.profileEditor section > h2 {
+  margin-top: 0;
+}
+.profileEditor .formGrid input:not(.dropdownNative) {
+  width: 100%;
+}
+.profileEditor .targetPreview {
+  padding-inline: 13px;
+  background: #222b1f;
+  border-radius: 8px;
+}
+.profileSaveRow {
+  align-items: center;
+}
+.profileSaveRow > small {
+  color: #cfdebe;
+}
+@media (max-width: 970px) {
+  .profileHero {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .profileActions {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 540px) {
+  .profilePage {
+    gap: 13px;
+  }
+  .profileHero {
+    padding: 17px;
+  }
+  .profileActions button {
+    font-size: 12px;
+  }
+  .profileStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .profileStats > :is(button, div) {
+    gap: 7px;
+    padding: 11px 9px;
+  }
+  .profileStats > div {
+    grid-column: 1 / -1;
+  }
+  .profileStats svg {
+    width: 15px;
+    height: 15px;
+  }
+  .profileTabs button {
+    flex-direction: column;
+    gap: 5px;
+    padding: 8px 3px;
+    font-size: 11px;
+  }
+  .profileEditor {
+    padding: 16px;
+  }
+  .profileSaveRow {
+    gap: 8px;
+  }
+}
+@media (max-width: 400px) {
+  .profileEditor .formGrid label:has(.dropdown) {
+    grid-column: 1 / -1;
+  }
+}

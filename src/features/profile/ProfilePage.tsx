@@ -1,20 +1,34 @@
 import { Dropdown } from "../../components/Dropdown";
 import {
   ArrowRight,
+  CalendarDays,
   Check,
   Database,
   Dumbbell,
   LogOut,
   ShieldCheck,
+  Target,
   UserRound,
   Utensils,
+  Weight,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import notices from "../../../licenses/Attribution.txt?raw";
-import { hasEnergyEstimate, hasTargets, targets, type Profile } from "../../domain/engine";
-import type { Account } from "../../storage/vault";
+import {
+  hasEnergyEstimate,
+  hasTargets,
+  targets,
+  type Profile,
+} from "../../domain/engine";
+import type { SessionAccount } from "../../storage/session";
 import { ActivityLevel } from "./ActivityLevel";
 import { MeasurementFields } from "./Measurements";
+import {
+  formatMeasurement,
+  weightFactor,
+  weightUnit,
+} from "../../shared/format";
+import { GoogleIcon } from "../auth/GoogleIcon";
 
 const groups = ["Personal", "Training", "Nutrition", "Account"];
 const icons = [UserRound, Dumbbell, Utensils, ShieldCheck];
@@ -27,22 +41,46 @@ export function ProfilePage({
   commit,
   gear,
   goals,
-
+  recentWorkouts,
+  saving,
+  tools,
 }: {
   p: Profile;
   initialSection: number;
-  account: Account;
+  account: SessionAccount;
   logout: () => void;
   backup: () => void;
   commit: (p: Profile) => void;
   gear: string[];
   goals: string[];
-
+  recentWorkouts: number;
+  saving: boolean;
+  tools: ReactNode;
 }) {
   const [tab, select] = useState(initialSection),
     [draft, edit] = useState({ ...p, name: p.name }),
     [message, note] = useState("");
   const target = targets(draft);
+  const changed = JSON.stringify(p) !== JSON.stringify(draft);
+  const authLabel = {
+    guest: "Guest",
+    email: "Local account",
+    google: "Google account",
+    "firebase-email": "Firebase email account",
+  }[account.provider];
+  const initials = p.name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
+  const goal =
+    p.goal === "Hypertrophy"
+      ? "Build muscle"
+      : p.goal === "Recomposition"
+        ? "Body recomposition"
+        : p.goal;
   function patch(x: Partial<Profile>) {
     edit({ ...draft, ...x });
     note("");
@@ -78,15 +116,11 @@ export function ProfilePage({
           step={key === "age" ? 1 : "any"}
           min={min}
           max={max}
-          defaultValue={
-            !draft[key] ? "" : Number(draft[key])
-          }
+          defaultValue={!draft[key] ? "" : Number(draft[key])}
           onChange={(e) =>
             patch({
               [key]:
-                key === "bodyFat"
-                  ? e.target.value
-                  : Number(e.target.value),
+                key === "bodyFat" ? e.target.value : Number(e.target.value),
             })
           }
         />
@@ -94,41 +128,76 @@ export function ProfilePage({
     );
   }
   return (
-    <div className="settings">
-      <aside className="identity">
-        <div className="portrait">
-          {p.name
-            .split(/\s+/)
-            .map((s) => s[0])
-            .slice(0, 2)
-            .join("")
-            .toUpperCase()}
+    <div className="profilePage">
+      <section className="profileHero" aria-label="Profile overview">
+        <div className="profileAvatar" aria-hidden="true">
+          {initials || "F"}
         </div>
-        <div className="who">
+        <div className="profileName">
           <h2>{p.name}</h2>
-          <p>{account.guest ? "Temporary guest session" : account.email}</p>
+          {account.email && <p>{account.email}</p>}
+          <span className="profileProvider">
+            {account.provider === "google" ? (
+              <GoogleIcon />
+            ) : account.guest ? (
+              <UserRound />
+            ) : (
+              <ShieldCheck />
+            )}
+            {authLabel}
+          </span>
         </div>
-        <div className="prefNav">
-          {groups.map((s, i) => {
-            const Icon = icons[i];
-            return (
-              <button
-                key={s}
-                aria-pressed={i === tab}
-                onClick={() => select(i)}
-              >
-                <Icon />
-                {s}
-              </button>
-            );
-          })}
+        <div className="profileActions">
+          <button type="button" onClick={backup}>
+            <Database /> Backup & export
+          </button>
+          <button type="button" className="link" onClick={logout}>
+            <LogOut /> Log out
+          </button>
         </div>
-        <button className="exit" onClick={logout}>
-          <LogOut />
-          Log out
+      </section>
+      <div className="profileStats" aria-label="Fitness summary">
+        <button type="button" onClick={() => select(1)}>
+          <Target />
+          <span>
+            <small>Training goal</small>
+            <strong>{goal || "Set a goal"}</strong>
+          </span>
         </button>
-      </aside>
-      <article className="editor">
+        <button type="button" onClick={() => select(0)}>
+          <Weight />
+          <span>
+            <small>Profile weight</small>
+            <strong>
+              {p.weight
+                ? formatMeasurement(p.weight * weightFactor(p.units)) +
+                  " " +
+                  weightUnit(p.units)
+                : "Add weight"}
+            </strong>
+          </span>
+        </button>
+        <div>
+          <CalendarDays />
+          <span>
+            <small>Workouts · last 7 days</small>
+            <strong>{recentWorkouts}</strong>
+          </span>
+        </div>
+      </div>
+      {tools}
+      <div className="profileTabs" role="group" aria-label="Profile sections">
+        {groups.map((s, i) => {
+          const Icon = icons[i];
+          return (
+            <button key={s} aria-pressed={i === tab} onClick={() => select(i)}>
+              <Icon />
+              {s}
+            </button>
+          );
+        })}
+      </div>
+      <article className="editor profileEditor">
         {account.guest && (
           <p className="intro">
             Guest changes stay in this tab. Export a backup before you log out.
@@ -219,7 +288,10 @@ export function ProfilePage({
               Adjust the result using the daily calorie offset.
             </p>
             <div className="formGrid">
-              <ActivityLevel value={draft.activity} onChange={(activity) => patch({ activity })} />
+              <ActivityLevel
+                value={draft.activity}
+                onChange={(activity) => patch({ activity })}
+              />
               {numeric("offset", "Daily offset (kcal)", -800, 800)}
               {numeric("protein", "Protein (g/kg)", 0.1, 4)}
               {numeric("fat", "Fat (g/kg)", 0.1, 3)}
@@ -235,7 +307,9 @@ export function ProfilePage({
                     min="1"
                     max="2.5"
                     value={draft.activity || ""}
-                    onChange={(event) => patch({ activity: Number(event.target.value) })}
+                    onChange={(event) =>
+                      patch({ activity: Number(event.target.value) })
+                    }
                     onInvalid={(event) => {
                       const details = event.currentTarget.closest("details");
                       if (details) details.open = true;
@@ -256,9 +330,16 @@ export function ProfilePage({
             <h2>Account & data</h2>
             <p>
               {account.guest
-                ? "Guest data is temporary. Download a backup before logging out, then sign up and restore it to your new account."
-                : "Your account and encrypted records are stored only in this browser. Clearing browser data or losing your password can make them inaccessible. Keep a private backup."}
+                ? "Guest data is temporary. Export a backup before signing out."
+                : account.provider === "email"
+                  ? "Your local account and its encrypted journal live in this browser."
+                  : "Firebase handles sign-in. This journal stays in this browser."}
             </p>
+            {!account.guest && (
+              <p>
+                Use a backup to move your journal to another device or account.
+              </p>
+            )}
             <button type="button" onClick={backup}>
               <Database />
               Backup & export
@@ -280,17 +361,21 @@ export function ProfilePage({
                 <div className="targetPreview">
                   <small>Daily targets</small>
                   <div>
-                    {(["kcal", "protein", "carbs", "fat"] as const).filter((key) => key === "kcal" || target[key] > 0).map((k) => (
-                      <span key={k}>
-                        <b>
-                          {Math.round(target[k])}
-                          {k === "kcal" ? "" : " g"}
-                        </b>
-                        {k === "kcal" ? "Calories" : k}
-                      </span>
-                    ))}
+                    {(["kcal", "protein", "carbs", "fat"] as const)
+                      .filter((key) => key === "kcal" || target[key] > 0)
+                      .map((k) => (
+                        <span key={k}>
+                          <b>
+                            {Math.round(target[k])}
+                            {k === "kcal" ? "" : " g"}
+                          </b>
+                          {k === "kcal" ? "Calories" : k}
+                        </span>
+                      ))}
                   </div>
-                  {!hasTargets(draft) && <p>Add optional protein and fat targets in Nutrition.</p>}
+                  {!hasTargets(draft) && (
+                    <p>Add optional protein and fat targets in Nutrition.</p>
+                  )}
                 </div>
               ) : (
                 <p className="targetHint">
@@ -298,17 +383,18 @@ export function ProfilePage({
                   under Personal and activity level under Nutrition.
                 </p>
               )}
-              {message && <p role="status">{message}</p>}
-              <div className="saveRow">
+              {message && <p role="alert">{message}</p>}
+              <div className="saveRow profileSaveRow">
+                {changed && <small>Unsaved changes</small>}
                 {tab < 2 && (
                   <button type="button" onClick={() => select(tab + 1)}>
                     {groups[tab + 1]}
                     <ArrowRight />
                   </button>
                 )}
-                <button className="primary">
+                <button className="primary" disabled={!changed || saving}>
                   <Check />
-                  Save changes
+                  {saving ? "Saving…" : "Save changes"}
                 </button>
               </div>
             </>

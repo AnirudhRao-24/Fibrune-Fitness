@@ -5,7 +5,7 @@ import logo from "../../../assets/branding/icon-192.png";
 import { goals, init } from "../../app/data";
 import type { Profile } from "../../domain/engine";
 import { cleanLegacy } from "../../storage/legacy";
-import type { Account } from "../../storage/vault";
+import type { SessionAccount } from "../../storage/session";
 import { ActivityLevel } from "./ActivityLevel";
 import { MeasurementFields } from "./Measurements";
 
@@ -20,7 +20,7 @@ export function ProfileSetup({
   complete,
   leave,
 }: {
-  account: Account;
+  account: SessionAccount;
   complete: () => void;
   leave: () => void;
 }) {

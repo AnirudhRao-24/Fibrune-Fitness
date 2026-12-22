@@ -23,7 +23,7 @@ import { useWorkspace } from "./useWorkspace";
 
 import logo from "../../assets/branding/icon-192.png";
 import { ProfilePage } from "../features/profile/ProfilePage";
-import { Account } from "../storage/vault";
+import type { SessionAccount } from "../storage/session";
 import { Shelf } from "./ToolPanels";
 
 const nav = ["Body", "Train", "Nutrition", "Today", "Progress", "Profile"],
@@ -32,7 +32,7 @@ export function App({
   account,
   leave,
 }: {
-  account: Account;
+  account: SessionAccount;
   leave: () => void;
 }) {
   const workspace = useWorkspace({ account, leave });
@@ -54,6 +54,7 @@ export function App({
     meals,
     profile,
     profileSection,
+    pending,
 
     navigate,
     props,
@@ -157,11 +158,7 @@ export function App({
                 Check-in
               </button>
             </div>
-          ) : tab === 5 ? (
-            <span className="loginBadge">
-              {account.guest ? "Guest session" : "Local account"}
-            </span>
-          ) : (
+          ) : tab === 5 ? null : (
             <button onClick={() => profile(true)}>
               <SlidersHorizontal />
               Profile & targets
@@ -171,16 +168,20 @@ export function App({
         {error && (
           <div className="saveError" role="alert">
             {error}
-            <button className="link" onClick={() => void save({}, "Changes saved")}>Retry save</button>            <button className="link" onClick={() => open("Backup & export")}>Export a backup</button>
+            <button className="link" onClick={() => void save({}, "Changes saved")}>Retry save</button>
+            <button className="link" onClick={() => open("Backup & export")}>Export a backup</button>
           </div>
         )}
 
-        <Shelf tab={tab} open={open} d={d} />
+        {tab !== 5 && <Shelf tab={tab} open={open} d={d} />}
         {tab === 5 && (
           <ProfilePage
             p={p}
             key={profileSection}
             initialSection={profileSection}
+            recentWorkouts={log.filter((workout) => workout.at > time - 7 * 86400000 && workout.at <= time).length}
+            saving={pending}
+            tools={<Shelf tab={tab} open={open} d={d} />}
 
             account={account}
             gear={gear}

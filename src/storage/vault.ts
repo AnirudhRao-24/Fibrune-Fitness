@@ -1,7 +1,4 @@
-import type { Data } from "../app/data";
-import type { SetLog } from "../domain/engine";
-
-export type RecordSet = { data: Data; draft: SetLog[] };
+import type { RecordSet, SessionAccount } from "./session";
 type Method = "email" | "guest";
 type Credentials = { method: Method; id: string; secret: string };
 type Stored = { salt: string; iv: string; body: string };
@@ -41,7 +38,7 @@ async function derive(password: string, salt: string) {
   );
   return encode(new Uint8Array(bits));
 }
-export class Account {
+export class Account implements SessionAccount {
   record?: RecordSet;
   email = "";
   name = "";
@@ -140,10 +137,11 @@ export class Account {
     });
     return this.tail;
   }
-  async signOut() {
+  async signOut(discardUnsaved = false) {
     this.closed = true;
     try {
-      await this.tail;
+      if (discardUnsaved) await this.tail.catch(() => {});
+      else await this.tail;
     } catch (e) {
       this.closed = false;
       throw e;

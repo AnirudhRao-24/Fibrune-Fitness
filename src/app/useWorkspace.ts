@@ -20,7 +20,7 @@ import {
   effective as sessions,
 } from "../domain/planning";
 import { cleanLegacy } from "../storage/legacy";
-import { Account, type RecordSet } from "../storage/vault";
+import type { RecordSet, SessionAccount } from "../storage/session";
 import { useMotion } from "./navigation";
 import { weightFactor } from "../shared/format";
 import type { MuscleSelection } from "../features/body/regions";
@@ -29,7 +29,7 @@ export function useWorkspace({
   account,
   leave,
 }: {
-  account: Account;
+  account: SessionAccount;
   leave: () => void;
 }) {
   const [mealSearch, searchMeals] = useState(""),
@@ -99,9 +99,12 @@ export function useWorkspace({
           "Some changes could not be saved. Log out without those changes?",
         )
       ) {
-        sessionStorage.removeItem("fibrune.session.1");
-        sessionStorage.removeItem("fibrune.temporary.1");
-        leave();
+        try {
+          await account.signOut(true);
+          leave();
+        } catch {
+          warning("Could not sign out. Please try again.");
+        }
       }
     }
   }
