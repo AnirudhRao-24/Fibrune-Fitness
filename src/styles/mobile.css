@@ -1,0 +1,450 @@
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2")
+    format("woff2");
+}
+.loadBody,
+.flatView {
+  height: 100%;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  color: #aabc9e;
+  font-size: 14px;
+}
+.flatView {
+  padding: 16px;
+}
+.flatView .mapStudy {
+  width: min(100%, 540px);
+}
+:root {
+  --safeTop: env(safe-area-inset-top, 0px);
+  --safeBottom: env(safe-area-inset-bottom, 0px);
+  --insetL: env(safe-area-inset-left, 0px);
+  --insetR: env(safe-area-inset-right, 0px);
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+button,
+a,
+summary,
+label {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button,
+summary {
+  -webkit-user-select: none;
+  user-select: none;
+}
+@media (pointer: coarse), (max-width: 800px) {
+  html {
+    scroll-padding-bottom: calc(92px + var(--safeBottom));
+  }
+  body .shade {
+    backdrop-filter: none;
+    background: #060906dc;
+    padding: calc(8px + var(--safeTop)) max(8px, var(--insetR))
+      calc(8px + var(--safeBottom)) max(8px, var(--insetL));
+    height: 100dvh;
+  }
+  body .dialog {
+    max-height: calc(100dvh - 28px - var(--safeTop) - var(--safeBottom));
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    scroll-padding-top: 75px;
+    scroll-padding-bottom: 30px;
+  }
+  body .dialog h2 > button {
+    width: 42px;
+    height: 42px;
+    padding: 8px;
+  }
+  #root input:not([type="range"], [type="checkbox"], [type="file"]),
+  #root select,
+  #root textarea {
+    font-size: 16px;
+    min-height: 42px;
+  }
+  #root .studio .sRow select {
+    font-size: 16px;
+    padding: 8px 6px;
+  }
+  #root .dialog .studio .movement select {
+    max-width: 85px;
+  }
+  #root .studio .sRow > select[aria-label="Equipment"] {
+    min-width: 101px;
+  }
+  #root .studio .sRow > select[aria-label="Session type"] {
+    min-width: 145px;
+  }
+  #root .studio .sRow > select[aria-label="Weekly split"] {
+    max-width: 62%;
+    flex: 1;
+  }
+  .studio .days button,
+  .cycleGrid button,
+  .studio button {
+    min-height: 44px;
+  }
+  .dialog .heatGrid button {
+    min-height: 36px;
+  }
+  .dialog .studio .heatHeader {
+    top: 53px;
+  }
+  .viewer .viewport canvas {
+    touch-action: none;
+    -webkit-touch-callout: none;
+  }
+  .scrollEdges:before,
+  .scrollEdges:after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 1;
+    width: 10%;
+    touch-action: pan-y;
+  }
+  .scrollEdges:before {
+    left: 0;
+  }
+  .scrollEdges:after {
+    right: 0;
+  }
+  .flatView .mapStudy {
+    padding: 8px;
+  }
+  .flatView .mapStudy canvas {
+    position: static;
+    width: 64%;
+    mask-image: none;
+    max-width: 340px;
+    touch-action: pan-y;
+  }
+  .tapWave {
+    display: none;
+  }
+  .entry .signPanel {
+    padding-bottom: calc(32px + var(--safeBottom));
+  }
+  .entry .poster {
+    padding-top: calc(14px + var(--safeTop));
+  }
+  .loginBadge,
+  .user {
+    max-width: 48%;
+  }
+  .dialog .fields input {
+    min-width: 0;
+  }
+  .dialog .fields {
+    min-width: 0;
+  }
+  .studio .sRow > input {
+    min-width: 0;
+  }
+  button.primary,
+  .toolShelf button,
+  .dialog form button:not(.link) {
+    min-height: 44px;
+  }
+  .studio .gymUI button.wide {
+    min-height: 56px;
+  }
+  .studio .sRow input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+  }
+}
+@media (max-width: 800px) {
+  body header {
+    height: calc(60px + var(--safeTop));
+    padding-top: var(--safeTop);
+  }
+  body header .top {
+    padding: 0 max(14px, var(--insetR)) 0 max(14px, var(--insetL));
+  }
+  body header nav {
+    padding-inline: max(3px, var(--insetL)) max(3px, var(--insetR));
+    z-index: 10;
+  }
+  body main.wrap {
+    padding-bottom: calc(94px + var(--safeBottom));
+    padding-left: max(14px, var(--insetL));
+    padding-right: max(14px, var(--insetR));
+  }
+  body main.home {
+    padding-inline: 0;
+  }
+  body .home .heading {
+    top: calc(76px + var(--safeTop));
+    left: max(16px, var(--insetL));
+  }
+  .home .atlas .report {
+    padding-inline: max(18px, var(--insetL)) max(18px, var(--insetR));
+  }
+  .home .viewer {
+    height: clamp(
+      400px,
+      calc(100svh - 170px - var(--safeTop) - var(--safeBottom)),
+      750px
+    );
+  }
+  .home .timebar {
+    bottom: 12px;
+  }
+  .home .timebar label input[type="range"] {
+    height: 24px;
+  }
+  .home .timebar .exerciseKey {
+    max-height: 110px;
+    overflow: auto;
+  }
+  .home .timebar:has(button) {
+    pointer-events: auto;
+    touch-action: pan-y;
+  }
+  .home .timebar:has(button) .link {
+    min-height: 34px;
+    margin: auto;
+  }
+  .home .timebar:has(button) b {
+    font-size: 13px;
+  }
+  .home .timebar:has(button) span {
+    font-size: 12px;
+  }
+  body .dashboard .fields label {
+    min-width: 0;
+  }
+  body .fields input:not([type="checkbox"]) {
+    padding-inline: 4px;
+  }
+  body .fields button {
+    min-height: 37px;
+  }
+  #root .dashboard .fields:not(.ingredient) {
+    grid-template-columns: 30px repeat(3, minmax(0, 1fr)) 34px 34px;
+    gap: 4px;
+  }
+  .home .viewer:has(.flatView) .viewport {
+    touch-action: pan-y;
+  }
+  .entry .poster {
+    padding-left: max(6.5%, var(--insetL));
+  }
+  body .studio .sRow .sBar {
+    flex: auto;
+  }
+  body .studio .movement > strong {
+    min-width: 0;
+  }
+  body .studio .movement select {
+    flex-shrink: 0;
+  }
+  .dialog:has(.studio) {
+    max-width: 100%;
+  }
+  .studio .sRow > .link {
+    white-space: normal;
+  }
+}
+@media (max-width: 370px) {
+  body .heading h1 {
+    font-size: 36px;
+  }
+  body .heading button {
+    padding-inline: 9px;
+    font-size: 12px;
+  }
+  .heading .row {
+    gap: 5px;
+  }
+  body main.wrap:not(.home) {
+    padding-inline: 10px;
+  }
+  body nav button {
+    font-size: 10px;
+  }
+  body .dialog {
+    padding-inline: 12px;
+  }
+  .studio .sRow h3 {
+    overflow-wrap: anywhere;
+  }
+  body .dashboard article {
+    padding-inline: 12px;
+  }
+  .toolShelf button {
+    font-size: 11px;
+  }
+  body .daily article.fresh {
+    gap: 6px;
+  }
+  .fresh .orbitArt {
+    flex-basis: 35%;
+  }
+  .fresh .orbitArt canvas {
+    left: 47%;
+  }
+  .studio .sRow > label {
+    font-size: 12px;
+  }
+}
+@media (orientation: landscape) and (pointer: coarse) and (min-width: 801px) {
+  :root {
+    --rail: calc(150px + var(--insetL));
+  }
+  body header {
+    padding-left: max(10px, var(--insetL));
+    padding-bottom: max(8px, var(--safeBottom));
+    overflow-y: auto;
+    min-height: 0;
+    height: 100dvh;
+  }
+  body header nav {
+    margin-top: 8px;
+    gap: 3px;
+  }
+  body header nav button {
+    padding: 9px 8px;
+    min-height: 40px;
+  }
+  body header .top strong {
+    font-size: 20px;
+  }
+  body .home .viewer {
+    height: 100svh;
+    min-height: 310px;
+  }
+  .home .timebar {
+    bottom: 0;
+  }
+  .home .atlas .report {
+    padding: 15px max(12px, var(--insetR)) 18px 16px;
+  }
+  body .wrap:not(.home) {
+    padding-right: max(15px, var(--insetR));
+  }
+  body .home .heading {
+    top: 12px;
+    left: calc(var(--rail) + 12px);
+  }
+  .home .heading small {
+    display: none;
+  }
+  .home .heading h1 {
+    font-size: 32px;
+  }
+  .home .heatToggle {
+    font-size: 11px;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .entry .poster {
+    min-height: 116px;
+    height: 116px;
+  }
+  .entry .signPanel {
+    padding-top: 12px;
+  }
+  .entry .poster .posterText {
+    display: none;
+  }
+  .entry .poster canvas {
+    max-height: 130svh;
+  }
+  .home .viewer {
+    height: max(320px, 80svh);
+  }
+  .dialog h2 {
+    margin-bottom: 10px;
+  }
+}
+.viewer .flatView .mapStudy canvas {
+  position: static;
+  mask-image: none;
+  height: auto;
+}
+.viewer:has(.flatView) .timebar > div:not(.exerciseKey) {
+  display: none;
+}
+@media (max-width: 800px) {
+  .home .viewer:has(.flatView) {
+    height: auto;
+    min-height: 0;
+  }
+  .home .viewer:has(.flatView) .stage,
+  .home .viewer:has(.flatView) .viewport {
+    position: relative;
+    inset: auto;
+    height: auto;
+  }
+  .home .viewer:has(.flatView) .flatView {
+    padding: 100px 14px 88px;
+    gap: 0;
+  }
+  .home .viewer:has(.flatView) .flatView .mapStudy {
+    width: 100%;
+    max-width: 440px;
+  }
+  .home .viewer:has(.flatView) .flatView canvas {
+    width: 78%;
+    max-width: 260px;
+  }
+  .home .viewer:has(.flatView) .scrollEdges {
+    display: none;
+  }
+  .home .viewer:has(.flatView) .timebar:has(button) {
+    position: relative;
+    bottom: 6px;
+  }
+}
+@media (pointer: coarse) {
+  .viewer .timebar:not(:has(button))::before {
+    content: "Drag to rotate · Pinch to zoom";
+    display: block;
+    font-size: 11px;
+    color: #ccd4c8;
+    margin-bottom: 4px;
+  }
+  .viewer:has(.flatView) .timebar::before,
+  .viewer:has(.zoomed) .timebar::before {
+    display: none;
+  }
+  .viewer:not(:has(.flatView)) .viewport canvas {
+    user-select: none;
+  }
+  .studio .sRow button {
+    touch-action: manipulation;
+  }
+}
+@media (max-height: 740px), (orientation: landscape) {
+  .viewer .timebar:not(:has(button))::before {
+    display: none;
+  }
+}
+@media (max-width: 800px) and (pointer: coarse) {
+  .home .viewer:not(:has(.flatView)) .viewport {
+    top: 0;
+    bottom: 16px;
+  }
+  .home .viewer:not(:has(.flatView)) .timebar {
+    bottom: 6px;
+  }
+}
+@media (max-width: 800px) and (max-height: 740px) {
+  .home .viewer:not(:has(.flatView)) .viewport {
+    bottom: 28px;
+  }
+}

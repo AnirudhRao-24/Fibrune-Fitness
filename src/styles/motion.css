@@ -1,0 +1,773 @@
+:root {
+  --ease: cubic-bezier(0.18, 0.78, 0.25, 1);
+  --lime: #c6f85b;
+  --rule: #2d332e;
+  --gray: #abb4ad;
+  scrollbar-color: #4b5549 #111411;
+  scrollbar-width: thin;
+}
+html {
+  scroll-padding-top: 28px;
+}
+body {
+  background: #101310;
+  letter-spacing: -0.18px;
+}
+body:has(main)::before {
+  content: "";
+  pointer-events: none;
+  position: fixed;
+  inset: 0 0 auto var(--rail);
+  height: 2px;
+  background: linear-gradient(90deg, #709e4c, var(--lime));
+  z-index: 6;
+  transform-origin: left;
+  transform: scaleX(var(--scroll, 0));
+}
+article,
+.settings .identity {
+  background: linear-gradient(150deg, #1b201c, #171a17 65%);
+  border-color: #30362f;
+  box-shadow:
+    0 2px 2px #0001,
+    inset 0 1px #ffffff04;
+}
+article h2 {
+  letter-spacing: -0.6px;
+}
+.quickLaunch {
+  display: flex;
+  gap: 7px;
+  margin-top: 32px;
+  justify-content: flex-start;
+  color: #abb6ab;
+  border-color: #303630;
+  background: #151916;
+  padding: 10px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  font-weight: 480;
+}
+.quickLaunch svg {
+  width: 15px;
+}
+.quickLaunch kbd {
+  font: 10px monospace;
+  color: #a7b0a4;
+  margin-left: auto;
+  border: 1px solid #383f39;
+  padding: 3px;
+  border-radius: 5px;
+}
+nav {
+  margin-top: 21px;
+}
+nav button {
+  position: relative;
+  border-radius: 10px;
+}
+nav button.active {
+  background: linear-gradient(100deg, #303e20, #20291a);
+}
+nav button.active:after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 26%;
+  bottom: 26%;
+  width: 3px;
+  background: var(--lime);
+  border-radius: 4px;
+  box-shadow: 0 0 12px #bafa3866;
+}
+button,
+input,
+select {
+  transition:
+    color 0.16s,
+    background-color 0.2s,
+    box-shadow 0.24s,
+    transform 0.2s var(--ease),
+    border-color 0.22s;
+}
+button.primary,
+.complete button.done {
+  background: linear-gradient(115deg, #d5ff78 0%, #b6ea43 48%, #e1ff91 100%) 0%
+    50%/200% 100%;
+  transition:
+    background-position 0.3s var(--ease),
+    box-shadow 0.22s var(--ease),
+    border-color 0.18s;
+  color: #192110;
+  box-shadow:
+    inset 0 1px #f6ffd7aa,
+    0 3px 14px #141c0b40;
+  border-color: #cbf86a;
+}
+button.primary:disabled {
+  filter: saturate(0.2);
+  opacity: 0.5;
+}
+button:active:not(:disabled, .primary, .done) {
+  transform: scale(0.965);
+  transition-duration: 0.07s;
+}
+button svg {
+  transition: transform 0.25s var(--ease);
+}
+button:focus-visible,
+input:focus,
+select:focus {
+  box-shadow: 0 0 0 4px #c5f65714;
+  outline-offset: 1px;
+}
+input,
+select {
+  accent-color: var(--lime);
+}
+select {
+  cursor: pointer;
+}
+button.primary:focus-visible {
+  outline: 2px solid white;
+}
+.tapWave {
+  position: fixed;
+  z-index: 80;
+  pointer-events: none;
+  width: 480px;
+  height: 480px;
+  margin: -240px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #d8ff9429, transparent);
+  animation: wave 0.43s ease-out both;
+}
+@keyframes wave {
+  0% {
+    background-size: 12% 12%;
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    background-size: 100% 100%;
+    opacity: 0;
+  }
+}
+.tapWave {
+  background-position: center;
+  background-repeat: no-repeat;
+}
+@media (hover: hover) {
+  button:hover:not(:disabled, .primary, .done) {
+    border-color: #495645;
+  }
+  button.primary:enabled:hover,
+  .complete button.done:enabled:hover {
+    color: #101708;
+    background-position: 100% 50%;
+    border-color: #dfff8c;
+    box-shadow:
+      0 5px 24px #b5e05122,
+      inset 0 1px #fff9;
+  }
+  button:hover:not(:disabled) .lucide-arrow-right {
+    transform: translateX(4px);
+  }
+  nav button:hover svg,
+  .link:hover svg {
+    transform: scale(1.13);
+  }
+  .daily > article:hover,
+  .dashboard article:hover {
+    border-color: #424e3e;
+  }
+  .muscle:hover {
+    background-color: #232a20;
+  }
+}
+.muscle {
+  transition:
+    padding 0.24s var(--ease),
+    background-color 0.22s;
+}
+.muscleTip {
+  box-shadow:
+    0 14px 38px #0006,
+    inset 0 1px #ffffff0c;
+  backdrop-filter: blur(18px);
+  background: #121711eb;
+  text-align: left;
+}
+.readiness .orbitArt {
+  position: relative;
+  flex: 0 0 40%;
+  margin: -28px 0 -28px -22px;
+  align-self: stretch;
+  min-height: 242px;
+  overflow: visible;
+}
+.orbitArt canvas {
+  position: absolute;
+  left: 61%;
+  top: -22%;
+  height: 185%;
+  width: auto;
+  transform: translateX(-50%);
+}
+.daily article.fresh {
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+  gap: 16px;
+  background: radial-gradient(ellipse at 18% 60%, #2a3922, #171e16 72%);
+}
+.fresh h2 {
+  font-size: clamp(22px, 2.2vw, 34px);
+  line-height: 1.1;
+}
+.fresh p {
+  font-size: 13px;
+}
+.fresh .link {
+  font-size: 14px;
+}
+.fresh .orbitArt + div {
+  flex: 1;
+}
+.meter {
+  padding-bottom: 4px;
+}
+.vitals b {
+  font-variant-numeric: tabular-nums;
+}
+.editor .targetHint {
+  margin-top: 24px;
+  border-top: 1px solid var(--rule);
+  padding-top: 17px;
+  font-size: 13px;
+}
+.nothing:not(:only-child) {
+  display: none;
+}
+.fav[aria-pressed="true"],
+.pins svg:first-child {
+  color: var(--lime);
+}
+.fav[aria-pressed="true"] svg,
+.pins svg:first-child {
+  fill: currentColor;
+}
+.pins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+}
+.pins button {
+  font-size: 12px;
+  padding: 8px 10px;
+}
+.pins svg {
+  width: 15px;
+}
+.undo {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  position: fixed;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #242c22;
+  padding: 9px 13px 9px 22px;
+  color: #e9f0e6;
+  z-index: 9;
+  font-size: 14px;
+  white-space: nowrap;
+  border-radius: 15px;
+  border: 1px solid #46523f;
+  box-shadow: 0 18px 44px #0006;
+}
+.undo button {
+  color: var(--lime);
+  padding: 8px 12px;
+}
+.palette {
+  display: grid;
+  gap: 4px;
+}
+.palette label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 14px;
+}
+.palette label input {
+  margin: 0;
+  min-width: 0;
+}
+.palette button {
+  background: transparent;
+  border: 0;
+  justify-content: space-between;
+  text-align: left;
+}
+.palette button[aria-selected="true"],
+.palette button:hover {
+  background: #28331f;
+  color: var(--lime);
+}
+.dialog:has(.palette) {
+  max-width: 470px;
+}
+.shade {
+  background: #060806ad;
+  backdrop-filter: blur(11px);
+}
+.dialog {
+  background: #191d19;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes shadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes trace {
+  from {
+    stroke-dashoffset: 1400;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes marker {
+  from {
+    opacity: 0.2;
+    scale: 1 0.2;
+  }
+  to {
+    opacity: 1;
+    scale: 1 1;
+  }
+}
+@keyframes fillMeter {
+  from {
+    scale: 0 1;
+  }
+  to {
+    scale: 1 1;
+  }
+}
+@keyframes toasting {
+  from {
+    translate: 0 12px;
+    opacity: 0;
+  }
+  to {
+    translate: 0 0;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .daily > article,
+  .dashboard article {
+    transition: border-color 0.25s;
+  }
+  .signBox form,
+  .editor section:not([hidden]),
+  .notice,
+  .fields,
+  .muscleTip:not([hidden]),
+  .pins button,
+  .signBox .wordmark {
+    animation: appear 0.35s var(--ease) both;
+  }
+  .posterText,
+  .signBox h2 {
+    animation: appear 0.6s var(--ease) both;
+  }
+  .poster canvas,
+  .shade {
+    animation: shadeIn 0.26s ease-out both;
+  }
+  .dialog {
+    animation: pop 0.28s var(--ease) both;
+  }
+  .undo {
+    animation: toasting 0.28s var(--ease) both;
+  }
+  .trend polyline {
+    stroke-dasharray: 1400;
+    animation: trace 1.5s var(--ease);
+  }
+  progress,
+  .fuel > div > div > div {
+    transform-origin: left;
+    animation: fillMeter 0.65s var(--ease) both;
+  }
+  .ring,
+  .week b.hit,
+  nav button.active:after {
+    animation: marker 0.3s var(--ease) both;
+  }
+  details[open] > :not(summary) {
+    animation: appear 0.26s var(--ease);
+  }
+}
+@media (min-width: 1181px) {
+  :root {
+    --rail: 205px;
+  }
+}
+@media (max-width: 1180px) {
+  .quickLaunch span,
+  .quickLaunch kbd {
+    display: none;
+  }
+  .quickLaunch {
+    justify-content: center;
+  }
+}
+@media (max-width: 800px) {
+  .quickLaunch {
+    margin: 0 0 0 auto;
+    border: 0;
+    background: transparent;
+    padding: 9px;
+  }
+  .quickLaunch svg {
+    width: 18px;
+  }
+  nav {
+    margin: 0;
+    backdrop-filter: blur(20px);
+    background: #101410ef;
+  }
+  nav button.active:after {
+    left: 30%;
+    top: -5px;
+    bottom: auto;
+    height: 2px;
+    width: 40%;
+  }
+  nav button.active {
+    background: transparent;
+  }
+  .undo {
+    bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+  .daily article.fresh {
+    gap: 10px;
+  }
+  .fresh .orbitArt {
+    margin: -14px 0 -14px -12px;
+    min-height: 172px;
+    flex-basis: 38%;
+  }
+
+  .timebar {
+    z-index: 1;
+  }
+}
+@media (max-width: 740px) {
+  .entry .poster {
+    display: flex;
+    min-height: 135px;
+    height: clamp(135px, 21svh, 225px);
+    border: none;
+    justify-content: center;
+    padding: 0 7%;
+    isolation: isolate;
+  }
+
+  .posterText,
+  .entry .signBox .wordmark {
+    display: none;
+  }
+  .poster .wordmark {
+    font-size: 23px;
+    gap: 7px;
+  }
+  .poster .wordmark img {
+    width: 33px;
+    height: 33px;
+  }
+  .signPanel {
+    min-height: 0;
+    padding: 16px 6.5% 38px;
+  }
+  .signBox h2 {
+    font-size: 30px;
+  }
+  .signBox p {
+    margin-bottom: 20px;
+  }
+  .signBox form {
+    gap: 14px;
+  }
+  .divider {
+    margin: 18px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+.setHint {
+  font-size: 12px;
+  line-height: 1.5;
+  margin-bottom: 16px;
+}
+.fields label {
+  text-transform: none;
+}
+.libraryCount {
+  letter-spacing: 0;
+  font-size: 12px;
+  margin-left: auto;
+  font-weight: 450;
+}
+.setHint {
+  text-transform: none;
+}
+@media (max-width: 400px) {
+  .libraryCount {
+    font-size: 11px;
+  }
+}
+
+/* Hover and press keep the interactive surface at its original coordinates. */
+button.primary:enabled:active,
+.complete button.done:enabled:active {
+  box-shadow: inset 0 2px 7px #34470d50;
+  border-color: #9fcc39;
+  background-position: 55% 50%;
+}
+button.primary:disabled {
+  cursor: not-allowed;
+}
+button.primary svg,
+.complete .done svg {
+  pointer-events: none;
+}
+.entry {
+  overflow: clip;
+  isolation: isolate;
+  background: radial-gradient(
+    ellipse 55% 85% at 28% 42%,
+    #24311c 0%,
+    #10170f 52%,
+    #111410 98%
+  );
+}
+.poster,
+.fresh .orbitArt {
+  pointer-events: none;
+}
+.entry .poster {
+  pointer-events: auto;
+}
+.signPanel {
+  position: relative;
+  z-index: 1;
+}
+.poster .wordmark,
+.posterText,
+.signBox {
+  position: relative;
+  z-index: 1;
+}
+.posterText {
+  text-shadow:
+    0 2px 16px #0e140b,
+    0 1px 4px #0e140b;
+}
+.poster canvas,
+.orbitArt canvas {
+  pointer-events: none;
+  max-width: none;
+}
+.poster canvas {
+  mask-image: radial-gradient(
+    ellipse 52% 48% at 50% 30%,
+    black 46%,
+    transparent 98%
+  );
+}
+.fresh .orbitArt + div {
+  position: relative;
+  z-index: 1;
+  text-shadow:
+    0 1px 6px #12180e,
+    0 1px 15px #12180e;
+}
+.orbitArt canvas {
+  mask-image: radial-gradient(
+    ellipse 46% 45% at 50% 24%,
+    #000 37%,
+    #000a 56%,
+    transparent 96%
+  );
+}
+@media (max-width: 740px) {
+  .entry .poster:after {
+    display: none;
+  }
+  .entry .poster canvas {
+    height: 205%;
+    top: -13%;
+    left: 70%;
+    mask-image: radial-gradient(
+      ellipse 48% 54% at 50% 27%,
+      #000 28%,
+      #0006 57%,
+      transparent 99%
+    );
+  }
+  .entry {
+    background: radial-gradient(ellipse 80% 300px at 60% 0%, #24341a, #111410);
+  }
+  .signBox h2,
+  .signBox > p {
+    text-shadow: 0 1px 8px #111410;
+  }
+}
+/* The model shares the full page surface with the heading and report. */
+body {
+  overflow-x: clip;
+}
+.viewer .viewport {
+  inset: 0;
+}
+.viewport canvas {
+  position: absolute;
+  display: block;
+}
+.atlas .report {
+  position: relative;
+  z-index: 1;
+  border-left: 0;
+  background: linear-gradient(to right, #1719173d, #171917df 22%, #171917 52%);
+}
+.report .score,
+.report .muscle,
+.report .sectionbar {
+  text-shadow: 0 1px 6px #101310;
+}
+.timebar {
+  z-index: 2;
+  pointer-events: none;
+  text-shadow:
+    0 1px 5px #000,
+    0 0 12px #000;
+}
+.timebar input,
+.timebar button,
+.timebar label {
+  pointer-events: auto;
+}
+.viewport.zoomed + .timebar,
+.viewer:has(.zoomed) .timebar {
+  background: radial-gradient(
+    ellipse closest-side,
+    #101310fa 46%,
+    transparent 100%
+  );
+  padding: 30px 52px;
+  margin-bottom: -22px;
+}
+.home .heading {
+  text-shadow: 0 1px 5px #101310;
+}
+@media (min-width: 801px) {
+  .viewport canvas {
+    mask-image: linear-gradient(
+      90deg,
+      transparent,
+      #000 18% 78%,
+      transparent 99%
+    );
+  }
+}
+@media (max-width: 800px) {
+  .atlas .report {
+    border-top: 0;
+    background: linear-gradient(
+      to bottom,
+      #17191747,
+      #171917de 85px,
+      #171917 160px
+    );
+  }
+  .viewport canvas {
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      #000 15% 78%,
+      transparent 100%
+    );
+  }
+  .home .heading {
+    z-index: 3;
+  }
+}
+
+.workSummary {
+  padding: 16px;
+  margin: 18px 0;
+  background: #101410;
+  border-radius: 14px;
+}
+.workSummary > small {
+  color: var(--lime);
+}
+.workSummary div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--rule);
+  margin-top: 12px;
+  padding-top: 12px;
+  font-size: 14px;
+}
+.workSummary span small {
+  display: block;
+  margin-top: 5px;
+  color: var(--gray);
+}
+.workSummary b {
+  white-space: nowrap;
+}

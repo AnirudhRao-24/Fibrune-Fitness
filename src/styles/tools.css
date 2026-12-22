@@ -1,0 +1,492 @@
+.toolShelf {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin: -6px 0 22px;
+  flex-wrap: wrap;
+}
+.toolShelf button {
+  flex: 1 1 0;
+  gap: 10px;
+  min-height: 52px;
+  background: linear-gradient(115deg, #202820, #191e19);
+  border: 1px solid #353f34;
+  border-radius: 13px;
+  padding: 12px 16px;
+  font-size: 14px;
+  justify-content: flex-start;
+}
+.toolShelf button svg:first-child {
+  color: var(--lime);
+  width: 19px;
+  height: 19px;
+}
+.toolShelf button svg:last-child {
+  margin-left: auto;
+  width: 16px;
+  color: #99a695;
+}
+.toolShelf button:hover {
+  background: #273223;
+}
+.toolShelf button small {
+  color: #b7c8ae;
+}
+.toolShelf button:only-child {
+  flex: 0 1 300px;
+}
+.dialog:has(.studio) {
+  width: min(650px, 95vw);
+  background: linear-gradient(180deg, #1f261e, #161a17 220px);
+}
+.dialog:has(.studio) h2 {
+  background: #1e251e;
+  z-index: 4;
+}
+.studio,
+.gymUI {
+  display: grid;
+  gap: 15px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 14px;
+}
+.studio h3,
+.studio p,
+.studio label,
+.studio form,
+.studio small {
+  margin: 0;
+  letter-spacing: -0.15px;
+  text-transform: none;
+}
+.studio h3 {
+  font-size: 19px;
+  font-weight: 620;
+  line-height: 1.15;
+}
+.studio p {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #b6c0b5;
+}
+.studio small {
+  font-size: 12px;
+  color: #adbaae;
+  display: block;
+}
+.studio a {
+  color: var(--lime);
+}
+.studio form {
+  display: grid;
+  gap: 12px;
+}
+.studio input,
+.studio select,
+.setMeta select {
+  border: 1px solid #384037;
+  background: #111611;
+  color: #e7ede7;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 14px;
+  margin: 0;
+  padding: 11px;
+  border-radius: 10px;
+}
+.studio input:not([type="checkbox"]),
+.studio select {
+  width: 100%;
+}
+.studio input[type="checkbox"] {
+  width: auto;
+}
+.studio button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  min-height: 40px;
+}
+.studio button:disabled {
+  opacity: 0.46;
+}
+.studio .wide {
+  width: 100%;
+}
+.studio .sRow,
+.studio label.sRow,
+.sRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  min-width: 0;
+}
+.sRow > *,
+.photoGrid > * {
+  min-width: 0;
+}
+.studio .sRow > button {
+  flex-shrink: 0;
+}
+.studio .sRow > select {
+  width: auto;
+  max-width: 55%;
+}
+.studio .sRow > label {
+  flex: 1;
+}
+.studio .sRow > input + select {
+  max-width: 42%;
+}
+.studio .movement {
+  padding-bottom: 10px;
+  border-bottom: 1px solid #303933;
+}
+.movement strong,
+.movement span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.studio .movement > label {
+  flex: 0 0 75px;
+}
+.studio .movement button {
+  padding: 8px;
+}
+.studio .movement select {
+  max-width: 100px;
+}
+.studio .days,
+.cycleGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+.days button,
+.cycleGrid button {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 0;
+  gap: 6px;
+  background: #111610;
+  font-size: 16px;
+  border: 1px solid #343c34;
+  border-radius: 12px;
+}
+.days button i {
+  width: 5px;
+  height: 5px;
+  border-radius: 5px;
+  background: #384637;
+}
+.days button i.planned {
+  background: var(--lime);
+}
+.cycleGrid button.start {
+  background: #8b4542;
+}
+.cycleGrid button.symptom {
+  background: #2e5067;
+}
+.studio button[aria-pressed="true"] {
+  border-color: var(--lime);
+  color: var(--lime);
+  box-shadow: inset 0 0 0 1px var(--lime);
+}
+.heatGrid > div {
+  display: grid;
+  grid-template-columns: 90px repeat(7, 1fr);
+  gap: 3px;
+  align-items: center;
+  margin: 3px 0;
+  font-size: 12px;
+  text-transform: capitalize;
+}
+.heatGrid > div > button {
+  font-size: 11px;
+  min-height: 30px;
+  padding: 3px 0;
+  border: 1px solid;
+  border-radius: 6px;
+}
+.studio .pickList {
+  display: grid;
+  gap: 5px;
+  max-height: 215px;
+  overflow: auto;
+}
+.pickList button {
+  font-size: 13px;
+  justify-content: space-between;
+  text-align: left;
+}
+.pickList small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.pickList svg {
+  flex-shrink: 0;
+}
+.studio .group span {
+  min-width: 90px;
+  width: 35%;
+  text-align: left;
+  text-transform: capitalize;
+}
+.group b {
+  white-space: nowrap;
+  min-width: 50px;
+  text-align: right;
+}
+.sBar {
+  flex: 1;
+  display: flex;
+  height: 7px;
+  border-radius: 12px;
+  background: #333c34;
+  overflow: hidden;
+}
+.sBar i {
+  display: block;
+  height: 100%;
+  background: var(--lime);
+  transition: width 0.45s var(--ease);
+  transform-origin: left;
+  animation: meterIn 0.4s var(--ease);
+}
+.spark {
+  background: radial-gradient(ellipse at 50% 100%, #243522, #101610);
+  border: 1px solid #323e33;
+  border-radius: 16px;
+  padding: 18px;
+}
+.spark svg,
+.studio > svg {
+  width: 100%;
+  height: auto;
+}
+.spark polyline {
+  stroke-dasharray: 1;
+  animation: traceLine 0.7s var(--ease);
+}
+@keyframes traceLine {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes meterIn {
+  from {
+    transform: scaleX(0);
+  }
+}
+.studio .gymUI h3 {
+  font-size: 26px;
+  letter-spacing: -0.7px;
+}
+.gymUI .sRow strong {
+  margin-right: auto;
+}
+.gymUI .sRow button,
+.gymUI button.wide {
+  min-height: 54px;
+  font-size: 18px;
+}
+.studio .gymUI .sRow input {
+  max-width: 88px;
+  font-size: 20px;
+  text-align: center;
+  appearance: textfield;
+}
+.gymUI input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.photoGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.photoGrid img {
+  width: 100%;
+  aspect-ratio: 3/4;
+  object-fit: contain;
+  margin: 10px 0;
+  background: #0d100e;
+  border-radius: 10px;
+}
+.setMeta {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin: 10px 0 2px;
+}
+.setMeta select {
+  padding: 5px;
+  font-size: 12px;
+  color: #bcc7bc;
+  width: 108px;
+}
+.setMeta small {
+  flex: 1;
+  text-transform: none;
+  font-size: 12px;
+}
+@media (max-width: 650px) {
+  .toolShelf {
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .toolShelf button {
+    font-size: 12px;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 3px;
+    gap: 6px;
+    line-height: 1.2;
+  }
+  .toolShelf button svg:last-child,
+  .toolShelf button small {
+    display: none;
+  }
+  .toolShelf button:only-child {
+    flex: 1;
+    flex-direction: row;
+    justify-content: center;
+  }
+  .studio .sRow {
+    gap: 6px;
+  }
+  .studio .sRow button {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .studio .gymUI .sRow button {
+    min-width: 44px;
+    font-size: 18px;
+  }
+  .studio .sRow > .link {
+    max-width: 48%;
+    white-space: normal;
+  }
+  .studio .sRow > select {
+    max-width: 44%;
+  }
+  .studio input,
+  .studio select {
+    font-size: 13px;
+    padding: 10px 5px;
+  }
+  .studio .movement select {
+    max-width: 77px;
+  }
+  .studio .movement > label {
+    flex-basis: 55px;
+  }
+  .heatGrid > div {
+    grid-template-columns: 74px repeat(7, 1fr);
+    font-size: 11px;
+  }
+  .heatGrid > div > button {
+    font-size: 10px;
+  }
+  .studio .days,
+  .cycleGrid {
+    gap: 3px;
+  }
+  .days button small {
+    font-size: 10px;
+  }
+  .studio .days button,
+  .cycleGrid button {
+    font-size: 14px;
+  }
+  .studio .sRow .sBar {
+    min-width: 32px;
+  }
+  .studio .movement {
+    font-size: 12px;
+  }
+  .studio .sRow h3 {
+    font-size: 16px;
+  }
+}
+.mapStudy {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at 32% 45%, #293529, #101410 77%);
+  border: 1px solid #303c30;
+  border-radius: 18px;
+  padding: 12px;
+}
+.mapStudy canvas {
+  display: block;
+  width: 56%;
+  max-width: 286px;
+  height: auto;
+  animation: shadeIn 0.45s ease-out;
+  cursor: crosshair;
+}
+.mapStudy small {
+  white-space: pre-line;
+  line-height: 1.55;
+  margin-top: 9px;
+}
+.mapStudy > div {
+  flex: 1;
+  max-width: 175px;
+}
+.mapStudy strong {
+  text-transform: capitalize;
+}
+.studio .link {
+  margin-left: 0;
+}
+.heatGrid .heatHeader {
+  position: sticky;
+  top: 39px;
+  background: #191e19;
+  padding: 8px 0;
+  text-align: center;
+  color: var(--lime);
+}
+.studio .sRow > select[aria-label="Equipment"] {
+  min-width: 110px;
+}
+.studio .movement > select {
+  min-width: 78px;
+}
+.studio .days button i {
+  display: block;
+}
+@media (max-width: 500px) {
+  .mapStudy {
+    flex-direction: column;
+  }
+  .mapStudy canvas {
+    width: 94%;
+  }
+  .mapStudy > div {
+    text-align: center;
+    max-width: none;
+  }
+  .mapStudy small {
+    white-space: normal;
+  }
+  .heatGrid .heatHeader {
+    top: 42px;
+  }
+  .studio .sRow > select[aria-label="Equipment"] {
+    min-width: 95px;
+  }
+  .studio .movement > select {
+    min-width: 65px;
+  }
+  .studio .movement > button {
+    padding: 6px;
+  }
+}

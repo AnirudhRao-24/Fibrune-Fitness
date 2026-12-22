@@ -1,0 +1,34 @@
+# Local dependencies, generated art and builds
+node_modules/
+.generated/
+dist/
+.vite/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+*.log
+
+# Credentials and local journals
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.sqlite*
+*.db
+*.db-*
+*.csv
+*backup*.json
+*.zip
+
+# Local exports and authoring files
+/Fibrune*.html
+/MyoTwin*.html
+*.glb
+*.blend*
+*.obj
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

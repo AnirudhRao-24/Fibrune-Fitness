@@ -1,0 +1,392 @@
+import { ScanLine, Star, X } from "lucide-react";
+import { date, select } from "../components/fields";
+import { Checkin } from "../features/journal/Checkin";
+import { Recipe } from "../features/nutrition/Recipe";
+import { Scanner } from "../features/nutrition/Scanner";
+import { Backup } from "../features/profile/Backup";
+import { Demo } from "../features/training/Demo";
+import { gear } from "./data";
+import { type Workspace } from "./useWorkspace";
+
+import { exercise, food, muscles, outlook } from "../domain/engine";
+import { cleanLegacy } from "../storage/legacy";
+import { Studio } from "./ToolPanels";
+import { Quick } from "./navigation";
+
+export function Dialogs({
+  account,
+  d,
+  go,
+  shift,
+  modal,
+  open,
+  sets,
+  change,
+  items,
+  plate,
+  search,
+  find,
+  pinned,
+  pinFilter,
+  meal,
+  title,
+  filter,
+  limit,
+  save,
+  lib,
+  pantry,
+  shown,
+  sel,
+  breakdown,
+  check,
+  navigate,
+  preview,
+  add,
+  props,
+  favorites,
+}: Workspace) {
+  return (
+    <div
+      className="shade"
+      onMouseDown={(e) => e.target === e.currentTarget && open("")}
+    >
+      <article className="dialog" role="dialog">
+        <h2>
+          {modal}
+          <button className="link" onClick={() => open("")}>
+            <X />
+          </button>
+        </h2>
+        <Studio
+          {...props}
+          modal={modal}
+          sets={sets}
+          change={change}
+          preview={(e, n) => {
+            preview(e);
+            shift(n);
+          }}
+          meal={(a, name) => {
+            plate([...items, ...a]);
+            if (!meal) title(name);
+            open("");
+          }}
+        />
+        {modal === "Daily check-in" && <Checkin {...props} />}
+        {modal === "Scan barcode" && (
+          <Scanner
+            d={d}
+            save={save}
+            add={(food) => {
+              plate([...items, { food, qty: 100, unit: "g" }]);
+              open("");
+            }}
+          />
+        )}
+        {modal === "Recipe calculator" && (
+          <Recipe
+            d={d}
+            save={save}
+            items={items}
+            add={(food) => {
+              plate([{ food, qty: 1, unit: "units" }]);
+              title(food.name);
+              open("");
+            }}
+          />
+        )}
+        {modal === "Backup & export" && (
+          <Backup
+            d={d}
+            sets={sets}
+            restore={async (data, draft) => {
+              await account.save({
+                data: {
+                  ...cleanLegacy(data),
+                  setup: false,
+                  live: data.live || 0,
+                  restEnd: data.restEnd || 0,
+                },
+                draft,
+              });
+              location.reload();
+            }}
+          />
+        )}
+        {modal === "Quick actions" && <Quick navigate={navigate} open={open} />}
+        {sel && (
+          <>
+            <h1>{sel.last ? sel.pct + "% estimated" : "No training logged"}</h1>
+            <p>
+              Last trained · {sel.last ? date(sel.last) : "No sessions"}
+              <br />
+              {sel.last > 0 &&
+                (sel.ready > shown
+                  ? "Estimated time to 95% · " + outlook(sel.ready, shown)
+                  : "95% threshold reached")}
+            </p>
+            {sel.sides && (
+              <p>
+                {["Left", "Right"]
+                  .map(
+                    (k) =>
+                      k +
+                      " · " +
+                      (sel.sides![k].last
+                        ? sel.sides![k].pct + "%"
+                        : "Untracked"),
+                  )
+                  .join(" / ")}
+                <br />
+                The summary uses the more fatigued side.
+              </p>
+            )}
+            {check?.soreness != null && (
+              <p>
+                Reported soreness · {check.soreness}/5 on {check.day}
+              </p>
+            )}
+            {breakdown.length > 0 && (
+              <section className="workSummary">
+                <small>
+                  Sets in 7 days ·{" "}
+                  {breakdown
+                    .filter((x) => x.direct)
+                    .reduce((n, x) => n + x.sets, 0)}{" "}
+                  direct ·{" "}
+                  {breakdown
+                    .filter((x) => !x.direct)
+                    .reduce((n, x) => n + x.sets, 0)}{" "}
+                  assisting
+                </small>
+                {breakdown.map((x) => (
+                  <div key={x.name}>
+                    <span>
+                      {x.name}
+                      <small>
+                        {x.direct ? "Primary" : "Assisting"} · Avg RPE{" "}
+                        {(x.effort / x.sets).toFixed(1)}
+                      </small>
+                    </span>
+                    <b>
+                      {x.sets} {x.sets === 1 ? "set" : "sets"}
+                    </b>
+                  </div>
+                ))}
+              </section>
+            )}
+            <p>
+              95% is a tracking threshold for the whole muscle group. It cannot
+              confirm readiness or rule out injury. Compare it with soreness and
+              warm-up performance.
+            </p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                save({
+                  rules: {
+                    ...d.rules,
+                    [sel.name]: Number(
+                      new FormData(e.currentTarget).get("hours"),
+                    ),
+                  },
+                });
+                open("");
+              }}
+            >
+              <label>
+                Personal baseline (hours)
+                <input
+                  name="hours"
+                  type="number"
+                  min="1"
+                  max="240"
+                  defaultValue={d.rules[sel.name]}
+                  required
+                />
+              </label>
+              <button>Apply recovery window</button>
+            </form>
+            <p>
+              The starting value is adjustable. Sets, reps, effort, muscle
+              involvement, sleep and experience affect this estimate.
+            </p>
+            <button
+              onClick={() => {
+                find(sel.name);
+                pinFilter(false);
+                limit("All equipment");
+                go(1);
+                open("Exercise library");
+              }}
+            >
+              Browse exercises
+            </button>
+          </>
+        )}
+        {modal === "Exercise library" && (
+          <>
+            <div className="row">
+              <input
+                autoFocus
+                placeholder="Search movement or muscle"
+                value={search}
+                onChange={(e) => find(e.target.value)}
+              />
+              {select(["All equipment", ...gear], filter, limit)}
+              <button
+                aria-pressed={pinned}
+                className="fav"
+                onClick={() => pinFilter(!pinned)}
+              >
+                <Star />
+                Favorites ({favorites.length})
+              </button>
+              <button onClick={() => open("Custom exercise")}>Custom</button>
+            </div>
+            <div className="results">
+              {lib
+                .filter(
+                  (e) =>
+                    (!pinned || favorites.includes(e.name)) &&
+                    (filter === "All equipment" || filter === e.equipment) &&
+                    (e.name + " " + Object.keys(e.weights).join(" "))
+                      .toLowerCase()
+                      .includes(search.toLowerCase()),
+                )
+                .map((e) => (
+                  <details key={e.name}>
+                    <summary>
+                      {e.name} · {e.equipment}
+                    </summary>
+                    <p>
+                      {e.primaryMuscles.join(", ")} · {e.pattern}
+                    </p>
+                    <Demo ex={e} />
+                    <button className="link" onClick={() => preview(e)}>
+                      <ScanLine /> View muscles in 3D
+                    </button>
+                    <div className="row">
+                      <button className="primary" onClick={() => add(e.name)}>
+                        Add set
+                      </button>
+                      <button
+                        className="fav"
+                        aria-pressed={favorites.includes(e.name)}
+                        onClick={() =>
+                          save({
+                            favorites: favorites.includes(e.name)
+                              ? favorites.filter((n) => n !== e.name)
+                              : [...favorites, e.name],
+                          })
+                        }
+                      >
+                        <Star />
+                        {favorites.includes(e.name) ? "Unpin" : "Pin exercise"}
+                      </button>
+                    </div>
+                  </details>
+                ))}
+              <p className="nothing">
+                No matching exercises. Try another search or clear the filters.
+              </p>
+            </div>
+          </>
+        )}
+        {modal.startsWith("Custom") && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget),
+                get = (k: string) => String(f.get(k) || "").trim(),
+                name = get("name");
+              if (!name || [...lib, ...pantry].some((a) => a.name === name))
+                return alert("Choose a unique name");
+              if (modal === "Custom exercise") {
+                save({
+                  custom: [
+                    ...d.custom,
+                    exercise({
+                      name,
+                      equipment: get("gear"),
+                      primaryMuscles: [get("primary")],
+                      secondaryMuscles: get("secondary")
+                        ? [get("secondary")]
+                        : [],
+                      cues: get("cues"),
+                      pattern: get("pattern"),
+                    }),
+                  ],
+                });
+                add(name);
+              } else {
+                const a = food(
+                  name,
+                  +get("kcal"),
+                  +get("protein"),
+                  +get("carbs"),
+                  +get("fat"),
+                  +get("fiber"),
+                  Object.fromEntries(
+                    ["units", "ml", "tbsp"]
+                      .filter((k) => +get(k) > 0)
+                      .map((k) => [k, +get(k)]),
+                  ),
+                );
+                save({ extra: [...d.extra, a] });
+                plate([...items, { food: a, qty: 100, unit: "g" }]);
+                open("");
+              }
+            }}
+          >
+            <input name="name" placeholder="Name" required />
+            {modal === "Custom exercise" ? (
+              <>
+                {[gear, muscles, ["", ...muscles]].map((opts, i) => (
+                  <label key={i}>
+                    {["Equipment", "Primary", "Secondary"][i]}
+                    <select name={["gear", "primary", "secondary"][i]}>
+                      {opts.map((k) => (
+                        <option key={k}>{k}</option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+                <input placeholder="Movement pattern" required name="pattern" />
+                <input placeholder="Cues" name="cues" />
+              </>
+            ) : (
+              <>
+                <p>
+                  Per 100 g. Enter optional gram weights for other portions.
+                </p>
+                {[
+                  "kcal",
+                  "protein",
+                  "carbs",
+                  "fat",
+                  "fiber",
+                  "units",
+                  "ml",
+                  "tbsp",
+                ].map((k, i) => (
+                  <label key={k}>
+                    {i >= 5 ? "Grams per " + k : k}
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      required={i < 5}
+                      name={k}
+                    />
+                  </label>
+                ))}
+              </>
+            )}
+            <button className="primary">Save and add</button>
+          </form>
+        )}
+      </article>
+    </div>
+  );
+}

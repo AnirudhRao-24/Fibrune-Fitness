@@ -1,0 +1,319 @@
+import {
+  ArrowRight,
+  Check,
+  Database,
+  Dumbbell,
+  LogOut,
+  ShieldCheck,
+  UserRound,
+  Utensils,
+} from "lucide-react";
+import { useState } from "react";
+import notices from "../../../licenses/Attribution.txt?raw";
+import { hasTargets, targets, type Profile } from "../../domain/engine";
+import type { Account } from "../../storage/vault";
+
+const groups = ["Personal", "Training", "Nutrition", "Account"];
+const icons = [UserRound, Dumbbell, Utensils, ShieldCheck];
+export function ProfilePage({
+  p,
+  account,
+  logout,
+  backup,
+  commit,
+  gear,
+  goals,
+
+  setup,
+}: {
+  p: Profile;
+  account: Account;
+  logout: () => void;
+  backup: () => void;
+  commit: (p: Profile) => void;
+  gear: string[];
+  goals: string[];
+
+  setup: boolean;
+}) {
+  const [tab, select] = useState(0),
+    [draft, edit] = useState({ ...p, name: p.name }),
+    [message, note] = useState("");
+  const imperial = draft.units === "Imperial",
+    target = targets(draft);
+  function patch(x: Partial<Profile>) {
+    edit({ ...draft, ...x });
+    note("");
+  }
+  function choices(key: keyof Profile, title: string, options: string[]) {
+    return (
+      <label>
+        {title}
+        <select
+          value={String(draft[key])}
+          onChange={(e) => patch({ [key]: e.target.value })}
+        >
+          <option value="">Choose…</option>
+          {options.map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+  function numeric(
+    key: keyof Profile,
+    title: string,
+    min: number,
+    max: number,
+    factor = 1,
+  ) {
+    return (
+      <label>
+        {title}
+        <input
+          key={key + draft.units}
+          type="number"
+          placeholder={key === "offset" ? "No adjustment" : "Optional"}
+          step={key === "age" ? 1 : "any"}
+          min={+(min * factor).toFixed(3)}
+          max={+(max * factor).toFixed(3)}
+          defaultValue={
+            !draft[key] ? "" : +(Number(draft[key]) * factor).toFixed(3)
+          }
+          onChange={(e) =>
+            patch({
+              [key]:
+                key === "bodyFat"
+                  ? e.target.value
+                  : Number(e.target.value) / factor,
+            })
+          }
+        />
+      </label>
+    );
+  }
+  return (
+    <div className="settings">
+      <aside className="identity">
+        <div className="portrait">
+          {p.name
+            .split(/\s+/)
+            .map((s) => s[0])
+            .slice(0, 2)
+            .join("")
+            .toUpperCase()}
+        </div>
+        <div className="who">
+          <h2>{p.name}</h2>
+          <p>{account.guest ? "Temporary guest session" : account.email}</p>
+        </div>
+        <div className="prefNav">
+          {groups.map((s, i) => {
+            const Icon = icons[i];
+            return (
+              <button
+                key={s}
+                aria-pressed={i === tab}
+                onClick={() => select(i)}
+              >
+                <Icon />
+                {s}
+              </button>
+            );
+          })}
+        </div>
+        <button className="exit" onClick={logout}>
+          <LogOut />
+          Log out
+        </button>
+      </aside>
+      <article className="editor">
+        {setup && (
+          <p className="intro">
+            Add what you want to track. You can fill in the rest later.
+          </p>
+        )}
+        {account.guest && (
+          <p className="intro">
+            Guest changes stay in this tab. Export a backup before you log out.
+          </p>
+        )}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!draft.name.trim()) {
+              select(0);
+              note("Enter a display name.");
+              return;
+            }
+            if (target.carbs < 0 || !Number.isFinite(target.carbs)) {
+              select(2);
+              note(
+                "Check your activity level, calorie adjustment and macro targets.",
+              );
+              return;
+            }
+            commit({ ...draft, name: draft.name.trim() });
+            note("Changes saved");
+          }}
+        >
+          <section hidden={tab !== 0} onInvalidCapture={() => select(0)}>
+            <h2>Personal details</h2>
+            <p>Body measurements are used to estimate your daily targets.</p>
+            <div className="formGrid">
+              <label className="full">
+                Display name
+                <input
+                  maxLength={60}
+                  autoComplete="nickname"
+                  value={draft.name}
+                  required
+                  onChange={(e) => patch({ name: e.target.value })}
+                />
+              </label>
+              {numeric("age", "Age (years)", 18, 110)}
+              {choices("sex", "Sex for calorie estimate", ["Male", "Female"])}
+              {choices("units", "Measurement system", ["Metric", "Imperial"])}
+              {numeric("bodyFat", "Body fat (% optional)", 1, 99)}
+              {numeric(
+                "height",
+                imperial ? "Height (in)" : "Height (cm)",
+                100,
+                250,
+                imperial ? 1 / 2.54 : 1,
+              )}
+              {numeric(
+                "weight",
+                imperial ? "Weight (lb)" : "Weight (kg)",
+                30,
+                350,
+                imperial ? 2.20462 : 1,
+              )}
+            </div>
+          </section>
+          <section hidden={tab !== 1} onInvalidCapture={() => select(1)}>
+            <h2>Training preferences</h2>
+            <p>Save your training preferences and available equipment.</p>
+            <div className="formGrid">
+              {choices("goal", "Training goal", goals)}
+              {choices("experience", "Experience", [
+                "Beginner",
+                "Intermediate",
+                "Advanced",
+              ])}
+              {numeric("sleep", "Usual sleep (hours)", 1, 24)}
+              <label>
+                Training notes
+                <input
+                  placeholder="Preferences or limitations"
+                  value={draft.notes}
+                  onChange={(e) => patch({ notes: e.target.value })}
+                />
+              </label>
+            </div>
+            <h3>Available equipment</h3>
+            <div className="equipment">
+              {gear.map((g) => (
+                <label key={g}>
+                  <input
+                    type="checkbox"
+                    checked={draft.gear.includes(g)}
+                    onChange={(e) =>
+                      patch({
+                        gear: e.target.checked
+                          ? [...draft.gear, g]
+                          : draft.gear.filter((a) => a !== g),
+                      })
+                    }
+                  />
+                  {g}
+                </label>
+              ))}
+            </div>
+          </section>
+          <section hidden={tab !== 2} onInvalidCapture={() => select(2)}>
+            <h2>Nutrition targets</h2>
+            <p>
+              Estimated resting energy is multiplied by your activity factor.
+              Adjust the result using the daily calorie offset.
+            </p>
+            <div className="formGrid">
+              {numeric("activity", "Activity factor (1–2.5)", 1, 2.5)}
+              {numeric("offset", "Daily offset (kcal)", -800, 800)}
+              {numeric("protein", "Protein (g/kg)", 0.1, 4)}
+              {numeric("fat", "Fat (g/kg)", 0.1, 3)}
+            </div>
+            {hasTargets(draft) && (
+              <p>
+                Resting energy · {Math.round(target.bmr)} kcal
+                <br />
+                Estimated maintenance · {Math.round(target.tdee)} kcal
+              </p>
+            )}
+          </section>
+          <section hidden={tab !== 3}>
+            <h2>Account & data</h2>
+            <p>
+              {account.guest
+                ? "Guest data is temporary. Download a backup before logging out, then sign up and restore it to your new account."
+                : "Your account and encrypted records are stored only in this browser. Clearing browser data or losing your password can make them inaccessible. Keep a private backup."}
+            </p>
+            <button type="button" onClick={backup}>
+              <Database />
+              Backup & export
+            </button>
+            <p>
+              <a
+                href={
+                  "data:text/plain;charset=utf-8," + encodeURIComponent(notices)
+                }
+                download="Fibrune-notices.txt"
+              >
+                Download legal notices
+              </a>
+            </p>
+          </section>
+          {tab !== 3 && (
+            <>
+              {hasTargets(draft) ? (
+                <div className="targetPreview">
+                  <small>Daily targets</small>
+                  <div>
+                    {(["kcal", "protein", "carbs", "fat"] as const).map((k) => (
+                      <span key={k}>
+                        <b>
+                          {Math.round(target[k])}
+                          {k === "kcal" ? "" : " g"}
+                        </b>
+                        {k === "kcal" ? "Calories" : k}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <p className="targetHint">
+                  For daily targets, enter age, sex, height and weight under
+                  Personal, then activity, protein and fat under Nutrition.
+                </p>
+              )}
+              {message && <p role="status">{message}</p>}
+              <div className="saveRow">
+                {tab < 2 && (
+                  <button type="button" onClick={() => select(tab + 1)}>
+                    {groups[tab + 1]}
+                    <ArrowRight />
+                  </button>
+                )}
+                <button className="primary">
+                  <Check />
+                  {setup ? "Save profile" : "Save changes"}
+                </button>
+              </div>
+            </>
+          )}
+        </form>
+      </article>
+    </div>
+  );
+}

@@ -1,0 +1,502 @@
+.entry {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #111410;
+  color: #f1f4ee;
+}
+.poster {
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(36px, 4.6vw, 86px);
+}
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 27px;
+  letter-spacing: -1.3px;
+  font-weight: 700;
+}
+.wordmark img {
+  width: 44px;
+  height: 44px;
+}
+.poster canvas {
+  position: absolute;
+  z-index: -2;
+  top: -5%;
+  left: 56%;
+  transform: translateX(-50%);
+  height: min(138svh, 98vw);
+  width: auto;
+}
+.poster:after {
+  content: "";
+  position: absolute;
+  inset: 0 -20% 0 0;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse 78% 41% at 20% 96%,
+    #0d140ce8,
+    transparent
+  );
+  pointer-events: none;
+}
+.posterText small {
+  letter-spacing: 2px;
+  font: 12px monospace;
+  color: #b4cbaa;
+}
+.posterText h1 {
+  margin: 15px 0;
+  letter-spacing: -0.03em;
+  font-size: clamp(48px, 5.3vw, 102px);
+  line-height: 0.96;
+}
+.posterText em {
+  color: var(--lime);
+  font-style: normal;
+}
+.posterText p {
+  font-size: 16px;
+  color: #bec7bb;
+  margin: 0;
+}
+.signPanel {
+  display: grid;
+  place-items: center;
+  padding: 48px 7%;
+}
+.signBox {
+  width: min(100%, 406px);
+  min-width: 0;
+}
+.signBox .wordmark {
+  display: none;
+}
+.signBox h2 {
+  font-size: clamp(30px, 3vw, 40px);
+  line-height: 1.13;
+  letter-spacing: -1.7px;
+  font-weight: 610;
+}
+.signBox p {
+  font-size: 15px;
+  line-height: 1.6;
+  margin: 12px 0 28px;
+}
+.signBox form {
+  display: grid;
+  gap: 18px;
+}
+.signBox label,
+.formGrid label {
+  color: #d6ddd1;
+  font-size: 13px;
+  font-weight: 520;
+}
+.signBox input:not([type="checkbox"]),
+.editor input:not([type="checkbox"]),
+.editor select {
+  background: #191d18;
+  border: 1px solid #394037;
+  color: #f1f4ec;
+  margin-top: 9px;
+  padding: 13px 15px;
+  min-height: 47px;
+  outline-offset: 1px;
+  font-size: 15px;
+  font-weight: 430;
+}
+.signBox input:not([type="checkbox"]) {
+  min-height: 51px;
+}
+.signBox input::placeholder {
+  color: #858e82;
+}
+.secret {
+  position: relative;
+  display: block;
+}
+.secret input {
+  padding-right: 52px !important;
+}
+.secret button {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: 0;
+  color: #bbc5b6;
+}
+.signBox .old {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  line-height: 1.45;
+}
+.old input,
+.equipment input {
+  accent-color: var(--lime);
+}
+.signBox small {
+  line-height: 1.6;
+  font-size: 12px;
+}
+.signBox [role="alert"],
+.saveError {
+  background: #321e1c;
+  color: #ffb4a6;
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.signBox .primary,
+.guest {
+  min-height: 50px;
+  font-size: 15px;
+  width: 100%;
+}
+.signBox .primary {
+  margin-top: 5px;
+}
+.swapMode,
+.divider,
+.privacy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #a9b3a5;
+  margin-top: 19px;
+}
+.swapMode button {
+  padding: 4px;
+  border: 0;
+  color: var(--lime);
+  background: transparent;
+}
+.divider {
+  gap: 15px;
+  font-size: 13px;
+  margin: 25px 0;
+}
+.divider:before,
+.divider:after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: #343a31;
+}
+.guest {
+  background: #151914;
+  border: 1px solid #40483d;
+}
+.privacy {
+  margin-top: 15px;
+  text-align: center;
+}
+.privacy svg {
+  width: 14px;
+}
+.loginBadge {
+  border: 1px solid #35442c;
+  background: #1c251a;
+  color: #bbcfae;
+  padding: 8px 13px;
+  border-radius: 20px;
+  font-size: 12px;
+}
+.settings {
+  display: grid;
+  grid-template-columns: minmax(227px, 28%) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.settings .identity {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 17px;
+  padding: 28px 22px;
+  background: #171b16;
+  border: 1px solid var(--rule);
+  border-radius: 17px;
+  min-width: 0;
+}
+.portrait {
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  background: linear-gradient(130deg, #d5fa9c, #a7dc38);
+  display: grid;
+  place-items: center;
+  letter-spacing: -1px;
+  color: #253617;
+  font-size: 26px;
+  font-weight: 650;
+}
+.who {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.who h2 {
+  font-size: 22px;
+  display: block;
+}
+.who p {
+  margin: 6px 0;
+  line-height: 1.45;
+  font-size: 13px;
+}
+.prefNav {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  border-block: 1px solid var(--rule);
+  padding-block: 18px;
+}
+.prefNav button,
+.exit {
+  justify-content: flex-start;
+  gap: 12px;
+  background: none;
+  border: none;
+  padding: 13px;
+  color: #c8cfc5;
+}
+.prefNav button[aria-pressed="true"] {
+  color: var(--lime);
+  background: #293320;
+}
+button.exit {
+  color: #ffa398;
+}
+button.exit:hover {
+  background: #372220;
+  color: #ffbcb4;
+}
+.editor {
+  padding: clamp(24px, 2.6vw, 42px);
+  background: #181c18;
+}
+.editor form {
+  display: block;
+  margin: 0;
+}
+.editor h2 {
+  font-size: 23px;
+  letter-spacing: -0.75px;
+}
+.editor p {
+  line-height: 1.65;
+  margin: 10px 0 24px;
+}
+.editor .intro {
+  background: #242d1f;
+  border-left: 3px solid var(--lime);
+  color: #c7d7bf;
+  padding: 12px 16px;
+  border-radius: 0 8px 8px 0;
+}
+.editor a {
+  color: var(--lime);
+}
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.formGrid .full {
+  grid-column: 1/-1;
+}
+.formGrid label,
+.formGrid select,
+.formGrid input {
+  min-width: 0;
+  max-width: 100%;
+}
+.equipment {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.equipment label {
+  padding: 9px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  text-transform: capitalize;
+  cursor: pointer;
+}
+.equipment label:has(:checked) {
+  border-color: #6b8339;
+  background: #22291b;
+  color: #d9f2ad;
+}
+.targetPreview {
+  margin: 28px 0;
+  padding: 20px 0;
+  border-block: 1px solid var(--rule);
+}
+.targetPreview > small {
+  text-transform: uppercase;
+  font: 11px monospace;
+  letter-spacing: 1px;
+}
+.targetPreview > div {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 14px;
+}
+.targetPreview span {
+  font-size: 12px;
+  color: #a9b0a7;
+  text-transform: capitalize;
+}
+.targetPreview b {
+  font-size: 22px;
+  display: block;
+  letter-spacing: -0.8px;
+  color: #f3f5ee;
+  margin-bottom: 4px;
+  font-weight: 550;
+}
+.targetPreview span:first-child b {
+  color: var(--lime);
+}
+.saveRow {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.saveRow .primary {
+  margin-left: auto;
+}
+@media (max-width: 930px) {
+  .settings {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .settings .identity {
+    display: grid;
+    align-items: center;
+    grid-template-columns: auto 1fr auto;
+    padding: 18px;
+    gap: 12px;
+  }
+  .prefNav {
+    grid-column: 1/-1;
+    grid-row: 2;
+    grid-template-columns: repeat(4, 1fr);
+    border-bottom: none;
+    padding: 14px 0 0;
+  }
+  .portrait {
+    width: 48px;
+    height: 48px;
+    font-size: 19px;
+  }
+  .prefNav button {
+    justify-content: center;
+    font-size: 13px;
+    padding-inline: 5px;
+  }
+  .exit {
+    grid-row: 1;
+    grid-column: 3;
+    padding-inline: 5px;
+  }
+  .who h2 {
+    font-size: 18px;
+  }
+  .who p {
+    margin: 4px 0 0;
+  }
+  .entry {
+    grid-template-columns: 43% 57%;
+  }
+}
+@media (max-width: 740px) {
+  .entry {
+    display: block;
+  }
+  .poster {
+    display: none;
+  }
+  .signPanel {
+    padding: 34px 24px 44px;
+    min-height: 100dvh;
+    align-items: center;
+  }
+  .signBox .wordmark {
+    display: flex;
+    margin-bottom: clamp(38px, 8vh, 85px);
+  }
+  .signBox h2 {
+    font-size: 34px;
+  }
+  .signBox input:not([type="checkbox"]) {
+    font-size: 16px;
+  }
+  .settings .editor {
+    padding: 19px;
+  }
+  .formGrid {
+    gap: 15px 10px;
+  }
+  .prefNav button {
+    flex-direction: column;
+    gap: 5px;
+    font-size: 11px;
+  }
+  .editor h2 {
+    font-size: 20px;
+  }
+  .editor input:not([type="checkbox"]),
+  .editor select {
+    font-size: 14px;
+    padding: 9px 8px;
+  }
+  .targetPreview b {
+    font-size: 17px;
+  }
+  .targetPreview span {
+    font-size: 11px;
+  }
+  .who p {
+    font-size: 11px;
+  }
+  .exit {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .saveRow button {
+    font-size: 12px;
+    padding: 10px;
+  }
+  .loginBadge {
+    font-size: 11px;
+  }
+  .equipment label {
+    font-size: 12px;
+  }
+  .formGrid label {
+    font-size: 12px;
+  }
+}
+
+.entry label,
+.editor label,
+.targetPreview b {
+  text-transform: none;
+}

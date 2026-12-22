@@ -1,0 +1,346 @@
+import { Check, Dumbbell, Plus, ScanLine, Star, Trash2, X } from "lucide-react";
+import React from "react";
+import { type Workspace } from "../../app/useWorkspace";
+import { date, fmt, num } from "../../components/fields";
+import { clock, previous } from "../../domain/tracking";
+import { Demo } from "./Demo";
+import { Live } from "./Live";
+import { SidePicker as Side } from "./SidePicker";
+
+import { progress } from "../../domain/planning";
+
+export function TrainPage({
+  d,
+  open,
+  sets,
+  change,
+  tell,
+  save,
+  p,
+  log,
+  lib,
+  factor,
+  navigate,
+  preview,
+  add,
+  finishSets,
+  favorites,
+  remove,
+}: Workspace) {
+  return (
+    <div className="dashboard">
+      <article>
+        <h2>
+          <Dumbbell />
+          Workout logger
+          <small className="libraryCount">{lib.length} exercises</small>
+        </h2>
+        {!sets.length && (
+          <p>
+            Choose an exercise, enter your sets and finish to save. Start the
+            timer for live tracking.
+          </p>
+        )}
+        {favorites.length > 0 && (
+          <div className="pins">
+            {favorites.map((name) => (
+              <button key={name} onClick={() => add(name)}>
+                <Star />
+                {name}
+                <Plus />
+              </button>
+            ))}
+          </div>
+        )}
+        <Live d={d} save={save} sets={sets} />
+        {sets.length > 0 && (
+          <small className="setHint">
+            Reps and effort (RPE 1–10) are required. Leave weight blank for
+            bodyweight sets.
+          </small>
+        )}
+        {sets.map((s, i) => {
+          const e = lib.find((x) => x.name === s.name)!;
+          const prior = previous(log, s.name);
+          return (
+            <React.Fragment key={i}>
+              {sets[i - 1]?.name !== s.name && (
+                <details>
+                  <summary>{s.name}</summary>
+                  <p>
+                    {e.primaryMuscles.join(", ")} · {e.equipment} · {e.pattern}
+                  </p>
+                  <Demo ex={e} />
+                  <button className="link" onClick={() => preview(e)}>
+                    <ScanLine /> View muscles in 3D
+                  </button>
+                </details>
+              )}
+              {prior.length > 0 && sets[i - 1]?.name !== s.name && (
+                <p className="prior">
+                  Last ·{" "}
+                  {prior
+                    .map(
+                      (a) =>
+                        +(a.kg * factor).toFixed(1) +
+                        (factor === 1 ? " kg" : " lb") +
+                        " × " +
+                        a.reps,
+                    )
+                    .join(" / ")}
+                </p>
+              )}
+              <div className="setMeta">
+                <Side
+                  s={s}
+                  update={(patch) =>
+                    change(
+                      sets.map((a, j) => (j === i ? { ...a, ...patch } : a)),
+                    )
+                  }
+                />
+                {i === 0 || sets[i - 1].name !== s.name ? (
+                  <small>
+                    {e.pattern !== "cardio" &&
+                      progress(
+                        prior.filter(
+                          (a) => (a.side || "Both") === (s.side || "Both"),
+                        ),
+                      )}
+                  </small>
+                ) : null}
+              </div>
+              <div className={"fields " + (s.done ? "complete" : "")}>
+                {d.live ? (
+                  <button
+                    className="done"
+                    aria-label={"Complete set " + (i + 1)}
+                    aria-pressed={!!s.done}
+                    onClick={() => {
+                      if (
+                        !s.done &&
+                        (!(s.reps > 0) || s.kg < 0 || s.rpe < 1 || s.rpe > 10)
+                      )
+                        return tell("Enter a valid set first.");
+                      change(
+                        sets.map((a, j) =>
+                          i === j ? { ...s, done: !s.done } : a,
+                        ),
+                      );
+                      save({
+                        restEnd: s.done
+                          ? 0
+                          : Date.now() + (d.rest || 90) * 1000,
+                      });
+                    }}
+                  >
+                    {s.done ? <Check /> : i + 1}
+                  </button>
+                ) : (
+                  <b>#{i + 1}</b>
+                )}
+                {(["reps", "kg", "rpe"] as const).map((k) => (
+                  <label key={k}>
+                    {k === "kg"
+                      ? factor === 1
+                        ? "kg"
+                        : "lb"
+                      : k === "reps" && e.pattern === "cardio"
+                        ? "minutes"
+                        : k}
+                    {num(
+                      k === "kg" ? +(s.kg * factor).toFixed(2) : s[k],
+                      (v) =>
+                        change(
+                          sets.map((a, j) =>
+                            j === i
+                              ? { ...a, [k]: k === "kg" ? v / factor : v }
+                              : a,
+                          ),
+                        ),
+                      k === "kg" ? 0 : 1,
+                      k === "rpe" ? 10 : 1000,
+                    )}
+                  </label>
+                ))}
+                <button
+                  title="Duplicate set"
+                  onClick={() =>
+                    change([
+                      ...sets.slice(0, i + 1),
+                      { ...s, done: false },
+                      ...sets.slice(i + 1),
+                    ])
+                  }
+                >
+                  <Plus />
+                </button>
+                <button
+                  title="Remove"
+                  onClick={() => change(sets.filter((_, j) => i !== j))}
+                >
+                  <X />
+                </button>
+              </div>
+            </React.Fragment>
+          );
+        })}
+        {d.live > 0 && (
+          <p>
+            Check off each completed set to start rest. Only checked sets are
+            saved in live mode.
+          </p>
+        )}
+        {!!sets.length && (
+          <div className="row">
+            <button onClick={() => open("Exercise library")}>
+              <Plus />
+              Exercise
+            </button>
+            <button
+              disabled={!sets.length}
+              onClick={() => {
+                save({
+                  templates: [
+                    ...d.templates,
+                    {
+                      at: Date.now(),
+                      sets: sets.map((s) => ({ ...s, done: false })),
+                    },
+                  ],
+                });
+                tell("Template saved");
+              }}
+            >
+              Save template
+            </button>
+            <button
+              className="primary"
+              disabled={!finishSets.length}
+              onClick={() => {
+                if (
+                  finishSets.some(
+                    (s) =>
+                      s.reps < 1 ||
+                      s.reps > 1000 ||
+                      s.kg < 0 ||
+                      s.rpe < 1 ||
+                      s.rpe > 10,
+                  )
+                )
+                  return tell("Check reps, load and RPE (1–10).");
+                if (
+                  d.live &&
+                  finishSets.length < sets.length &&
+                  !confirm(
+                    "Log completed sets only and discard the unchecked sets?",
+                  )
+                )
+                  return;
+                const at = Date.now(),
+                  duration = d.live ? Math.round((at - d.live) / 1000) : 0;
+                const records = [
+                  ...new Set(
+                    finishSets
+                      .filter(
+                        (s) =>
+                          s.kg > 0 &&
+                          log.some((w) =>
+                            w.sets.some((a) => a.name === s.name),
+                          ) &&
+                          log.every((w) =>
+                            w.sets.every(
+                              (a) => a.name !== s.name || a.kg < s.kg,
+                            ),
+                          ),
+                      )
+                      .map((s) => s.name),
+                  ),
+                ];
+                save({
+                  log: [
+                    ...log,
+                    {
+                      sets: finishSets.map((s) => ({
+                        ...s,
+                        done: false,
+                      })),
+                      at,
+                      profile: p,
+                      duration,
+                    },
+                  ],
+                  live: 0,
+                  restEnd: 0,
+                });
+                change([]);
+                navigate(3);
+                tell(
+                  "Workout saved · " +
+                    finishSets.length +
+                    " sets" +
+                    (duration ? " · " + clock(duration * 1000) : "") +
+                    (records.length
+                      ? " · Load record: " + records.join(", ")
+                      : ""),
+                );
+              }}
+            >
+              Finish workout
+            </button>
+          </div>
+        )}
+      </article>
+      <aside>
+        <article>
+          <h2>Templates</h2>
+          {!d.templates.length && <p>Save a session to reuse its sets here.</p>}
+          {d.templates.map((w, i) => (
+            <button key={i} onClick={() => change([...sets, ...w.sets])}>
+              <Plus />
+              {w.sets[0].name} · {w.sets.length} sets
+            </button>
+          ))}
+        </article>
+        <article>
+          <h2>Training history</h2>
+          {!log.length && <p>Your completed workouts will appear here.</p>}
+          {[...log].reverse().map((w, i) => (
+            <details key={i}>
+              <summary>
+                {date(w.at)} · {w.sets.length} sets
+              </summary>
+              <div className="row">
+                <button
+                  onClick={() =>
+                    change([
+                      ...sets,
+                      ...w.sets.map((s) => ({ ...s, done: false })),
+                    ])
+                  }
+                >
+                  Repeat session
+                </button>
+                <button onClick={() => remove(w)} aria-label="Remove workout">
+                  <Trash2 />
+                  Remove
+                </button>
+                {!!w.duration && <small>{clock(w.duration * 1000)}</small>}
+              </div>
+              {w.sets.map((s, j) => (
+                <p key={j}>
+                  {s.name} · {s.reps}{" "}
+                  {lib.find((e) => e.name === s.name)?.pattern === "cardio"
+                    ? "min"
+                    : "reps"}{" "}
+                  · {fmt(s.kg * factor)} {factor === 1 ? "kg" : "lb"} · RPE{" "}
+                  {s.rpe}
+                </p>
+              ))}
+            </details>
+          ))}
+        </article>
+      </aside>
+    </div>
+  );
+}
