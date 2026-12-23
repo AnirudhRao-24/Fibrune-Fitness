@@ -172,6 +172,8 @@ export function App({
         {tab === 5 && (
           <ProfilePage
             p={p}
+            avatar={d.avatar}
+            editIdentity={() => open("Edit profile")}
             key={profileSection}
             initialSection={profileSection}
             recentWorkouts={log.filter((workout) => workout.at > time - 7 * 86400000 && workout.at <= time).length}

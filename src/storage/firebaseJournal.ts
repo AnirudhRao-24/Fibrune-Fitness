@@ -1,5 +1,6 @@
 import { openDB, type DBSchema } from "idb";
 import type { Auth, User } from "firebase/auth";
+import { googleAvatarUrl } from "../shared/images";
 import { CloudJournal, CloudJournalConflict, minCloudWriteInterval } from "./cloudJournal";
 import type { JournalSync, RecordSet, SessionAccount, SyncStatus } from "./session";
 
@@ -41,6 +42,7 @@ export class FirebaseJournal implements SessionAccount {
   readonly provider: "google" | "firebase-email";
   readonly email: string;
   readonly name: string;
+  readonly googleAvatar?: string;
   record?: RecordSet;
   private cloud: CloudJournal;
   private revision = 0;
@@ -64,9 +66,9 @@ export class FirebaseJournal implements SessionAccount {
 
   constructor(private auth: Auth, user: User, displayName?: string) {
     this.id = user.uid;
-    this.provider = user.providerData.some((record) => record.providerId === "google.com")
-      ? "google"
-      : "firebase-email";
+    const google = user.providerData.find((record) => record.providerId === "google.com");
+    this.provider = google ? "google" : "firebase-email";
+    this.googleAvatar = google ? googleAvatarUrl(google.photoURL) ?? googleAvatarUrl(user.photoURL) : undefined;
     this.email = user.email || "";
     this.name = (displayName ?? user.displayName)?.trim().slice(0, 60) || this.email.split("@")[0] || "Athlete";
     this.cloud = new CloudJournal(this.auth.app, this.id);

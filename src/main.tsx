@@ -106,7 +106,7 @@ function Gate() {
     };
   }, []);
   if (session === undefined)
-    return <main className="setupPage"><p role="status">Opening Fibrune…</p></main>;
+    return <main className="setupPage gateLoading"><span className="gateSpinner" role="status" aria-label="Loading" /></main>;
   if (!session)
     return (
       <>

@@ -7,6 +7,7 @@ import { Recipe } from "../features/nutrition/Recipe";
 import { Scanner } from "../features/nutrition/Scanner";
 import { Backup } from "../features/profile/Backup";
 import { NotificationSettings } from "../features/profile/ReminderSettings";
+import { ProfileIdentity } from "../features/profile/ProfileIdentity";
 import { Demo } from "../features/training/Demo";
 import { muscleLabel } from "../features/body/regions";
 import { gear } from "./data";
@@ -65,7 +66,7 @@ export function Dialogs({
   return (
     <dialog
       ref={overlay}
-      className="shade studioOverlay"
+      className={modal === "Log out" ? "shade studioOverlay logoutOverlay" : "shade studioOverlay"}
       aria-labelledby="dialog-title"
       onCancel={(event) => { event.preventDefault(); if (!signingOut) open(""); }}
       onMouseDown={(e) => e.target === e.currentTarget && !signingOut && open("")}
@@ -97,6 +98,15 @@ export function Dialogs({
         />
         {modal === "Daily check-in" && <Checkin {...props} />}
         {modal === "Notifications" && <NotificationSettings {...reminders} />}
+        {modal === "Edit profile" && (
+          <ProfileIdentity
+            name={d.p.name}
+            avatar={d.avatar}
+            googleAvatar={account.googleAvatar}
+            save={(name, avatar) => save({ p: { ...d.p, name }, avatar }, "Profile saved")}
+            cancel={() => open("")}
+          />
+        )}
         {modal === "Log out" && (
           <>
             <p>{account.guest

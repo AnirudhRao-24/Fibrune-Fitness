@@ -12,7 +12,9 @@ const titles = {
 export function NotificationSettings({ settings, streak, native, save }: ReturnType<typeof useReminders>) {
   const [draft, edit] = useState(settings);
   const [message, note] = useState("");
-  const [permission, setPermission] = useState<{ enabled: boolean; exactRest: boolean }>();
+  const [permission, setPermission] = useState<{
+    enabled: boolean; exact: boolean; restricted: boolean; restBlocked: boolean; remindersBlocked: boolean;
+  }>();
   const [browserPermission, setBrowserPermission] = useState(() =>
     "Notification" in window ? Notification.permission : undefined);
 
@@ -25,7 +27,13 @@ export function NotificationSettings({ settings, streak, native, save }: ReturnT
         if (typeof event.data !== "string") return;
         const status = JSON.parse(event.data);
         if (status?.type === "fibrune.notifications")
-          setPermission({ enabled: status.enabled === true, exactRest: status.exactRest === true });
+          setPermission({
+            enabled: status.enabled === true,
+            exact: status.exactRest === true,
+            restricted: status.backgroundRestricted === true,
+            restBlocked: status.restChannelBlocked === true,
+            remindersBlocked: status.reminderChannelBlocked === true,
+          });
         else previous?.(event);
       } catch {}
     }
@@ -33,6 +41,8 @@ export function NotificationSettings({ settings, streak, native, save }: ReturnT
     sendAndroid({ action: "notificationStatus" });
     return () => { if (bridge.onmessage === receive) bridge.onmessage = previous; };
   }, []);
+  const dayAlerts = reminderKinds.some((kind) => draft[kind].enabled);
+  const channelBlocked = (draft.rest && permission?.restBlocked) || (dayAlerts && permission?.remindersBlocked);
 
   return (
     <form className="reminderSettings" onSubmit={(event) => {
@@ -55,9 +65,16 @@ export function NotificationSettings({ settings, streak, native, save }: ReturnT
               Allow notifications
             </button>}
             <button type="button" onClick={() => sendAndroid({ action: "notificationSettings" })}>
-              System settings
+              Android notification settings
             </button>
           </div>
+          {channelBlocked && <p>Android has turned off a reminder category. Enable it in notification settings.</p>}
+          {permission?.restricted && (
+            <div>
+              <p>Android is restricting Fibrune in the background. Check Battery usage for Fibrune.</p>
+              <button type="button" onClick={() => sendAndroid({ action: "backgroundSettings" })}>Open app settings</button>
+            </div>
+          )}
         </div>
       ) : (
         <div>
@@ -72,10 +89,10 @@ export function NotificationSettings({ settings, streak, native, save }: ReturnT
           onChange={(event) => edit({ ...draft, rest: event.target.checked })} />
         Rest timer alerts
       </label>
-      {native && draft.rest && permission && !permission.exactRest && <div>
-        <small>Allow precise alarms for rest alerts that fire on time while the phone is locked.</small>
+      {permission && !permission.exact && (draft.rest || dayAlerts) && <div>
+        <small>Android can delay scheduled reminders. Allow precise alarms to get them closer to the selected time.</small>
         <button className="link" type="button" onClick={() => sendAndroid({ action: "exactRestSettings" })}>
-          Allow precise rest alerts
+          Allow precise alarms
         </button>
       </div>}
       {reminderKinds.map((kind) => (
@@ -99,7 +116,17 @@ export function NotificationSettings({ settings, streak, native, save }: ReturnT
         </div>
       ))}
       {message && <p role="status">{message}</p>}
-      <button className="primary" type="submit">Save reminders</button>
+      <div className="row">
+        <button className="primary" type="submit">Save reminders</button>
+        {permission?.enabled && !permission.remindersBlocked && (
+          <button type="button" onClick={() => {
+            if (!sendAndroid({ action: "testReminder" })) return;
+            note(permission.exact
+              ? "Test scheduled for 20 seconds from now. You can close the app."
+              : "Test scheduled. You can close the app. Android may delay it.");
+          }}>Test background alert</button>
+        )}
+      </div>
     </form>
   );
 }

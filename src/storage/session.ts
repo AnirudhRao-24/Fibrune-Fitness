@@ -29,6 +29,7 @@ export interface SessionAccount {
   readonly guest: boolean;
   readonly name: string;
   readonly email: string;
+  readonly googleAvatar?: string;
   record?: RecordSet;
   sync?: JournalSync;
   save(record: RecordSet): Promise<void>;

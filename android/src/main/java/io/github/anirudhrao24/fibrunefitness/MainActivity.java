@@ -119,7 +119,9 @@ public final class MainActivity extends Activity {
                     headers.put("Referrer-Policy", "strict-origin-when-cross-origin");
                     headers.put("Content-Security-Policy",
                             "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-                            + "img-src 'self' data: blob: https://raw.githubusercontent.com; font-src 'self' data:; "
+                            + "img-src 'self' data: blob: https://raw.githubusercontent.com "
+                            + "https://lh3.googleusercontent.com https://lh4.googleusercontent.com "
+                            + "https://lh5.googleusercontent.com https://lh6.googleusercontent.com; font-src 'self' data:; "
                             + "connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com "
                             + "https://firestore.googleapis.com https://api.github.com; media-src blob:; manifest-src 'self'; "
                             + "frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'");
@@ -237,6 +239,10 @@ public final class MainActivity extends Activity {
             } else if ("notificationSettings".equals(action)) {
                 openSettings(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                         .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+            } else if ("backgroundSettings".equals(action)) {
+                openSettings(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+            } else if ("testReminder".equals(action)) {
+                ReminderReceiver.testReminder(this);
             } else if ("exactRestSettings".equals(action) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 openSettings(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName())));
             }
@@ -266,6 +272,9 @@ public final class MainActivity extends Activity {
                     .put("type", "fibrune.notifications")
                     .put("enabled", ReminderReceiver.notificationsEnabled(this))
                     .put("exactRest", ReminderReceiver.canScheduleRestExactly(this))
+                    .put("backgroundRestricted", ReminderReceiver.backgroundRestricted(this))
+                    .put("restChannelBlocked", ReminderReceiver.channelBlocked(this, true))
+                    .put("reminderChannelBlocked", ReminderReceiver.channelBlocked(this, false))
                     .toString());
         } catch (JSONException | IllegalStateException ignored) {
             notificationReply = null;

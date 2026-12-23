@@ -1,6 +1,6 @@
 {
   "name": "fibrune",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "Local-first fitness journal with 3D anatomy, training plans and nutrition tracking",
   "scripts": {
     "dev": "npm run assets && vite",

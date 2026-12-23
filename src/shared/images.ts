@@ -1,6 +1,16 @@
 const maxImageBytes = 16_000_000;
 const maxPixels = 24_000_000;
 export const acceptedImageTypes = "image/jpeg,image/png,image/webp";
+export const maxAvatarLength = 65_536;
+
+export function googleAvatarUrl(value: string | null | undefined) {
+  if (!value || value.length > 2048) return;
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:" && !url.username && !url.password && !url.port &&
+        /^lh[3-6]\.googleusercontent\.com$/.test(url.hostname)) return url.href;
+  } catch {}
+}
 
 function jpegSize(data: DataView): [number, number] | undefined {
   const frameMarkers = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
@@ -69,4 +79,25 @@ export async function decodeJournalImage(file: File) {
     throw Error("Choose a photo under 24 megapixels.");
   }
   return image;
+}
+
+export async function createProfileAvatar(file: File) {
+  const image = await decodeJournalImage(file);
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = Math.min(192, image.width, image.height);
+    const context = canvas.getContext("2d");
+    if (!context) throw Error("This device couldn’t prepare the photo.");
+    const crop = Math.min(image.width, image.height);
+    context.fillStyle = "#19241a";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, (image.width - crop) / 2, (image.height - crop) / 2, crop, crop,
+      0, 0, canvas.width, canvas.height);
+    const avatar = canvas.toDataURL("image/jpeg", 0.78);
+    if (avatar.length > maxAvatarLength || !hasSafeStoredJpeg(avatar))
+      throw Error("Choose a smaller profile photo.");
+    return avatar;
+  } finally {
+    image.close();
+  }
 }

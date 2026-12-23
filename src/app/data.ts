@@ -41,6 +41,7 @@ export const base: Profile = {
   fat: 0,
 };
 export type Data = Extras & {
+  avatar?: string;
   mealDraft?: { name: string; items: Item[]; date?: string; category?: string; editingAt?: number };
   favoriteMeals?: number[];
   setup?: boolean;

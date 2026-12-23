@@ -16,7 +16,7 @@ export function applyBrowserPolicy(html, mode) {
     "default-src 'none'",
     "script-src " + script.join(" "),
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://raw.githubusercontent.com",
+    "img-src 'self' data: blob: https://raw.githubusercontent.com https://lh3.googleusercontent.com https://lh4.googleusercontent.com https://lh5.googleusercontent.com https://lh6.googleusercontent.com",
     "font-src 'self' data:",
     "media-src blob:",
     "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com " +

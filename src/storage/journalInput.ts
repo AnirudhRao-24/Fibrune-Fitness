@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { hours, muscles } from "../domain/engine.ts";
-import { hasSafeStoredJpeg } from "../shared/images.ts";
+import { hasSafeStoredJpeg, maxAvatarLength } from "../shared/images.ts";
 import type { RecordSet } from "./session";
 
 export const maxJournalBytes = 48_000_000;
@@ -111,6 +111,7 @@ function dictionary<K extends z.ZodType<string, string>, V extends z.ZodType>(
 }
 const data = z.object({
   p: profile,
+  avatar: z.string().max(maxAvatarLength).refine(hasSafeStoredJpeg).optional(),
   log: z.array(workout).max(20_000),
   meals: z.array(meal).max(30_000),
   templates: z.array(workout).max(1_000).default([]),

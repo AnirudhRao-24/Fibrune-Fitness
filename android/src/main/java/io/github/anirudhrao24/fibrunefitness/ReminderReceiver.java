@@ -1,15 +1,22 @@
 package io.github.anirudhrao24.fibrunefitness;
 
 import android.app.AlarmManager;
+import android.app.ActivityManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.app.job.JobInfo;
+import android.app.job.JobScheduler;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.drawable.Icon;
 import android.os.Build;
+import android.os.PersistableBundle;
 
 import org.json.JSONObject;
 
@@ -23,12 +30,13 @@ import java.time.temporal.TemporalAdjusters;
 
 public final class ReminderReceiver extends BroadcastReceiver {
     private static final String DELIVER = "io.github.anirudhrao24.fibrunefitness.DELIVER_REMINDER";
+    static final String DUE_EXTRA = "due";
     private static final String REST_CHANNEL = "workout-timers";
     private static final String HABIT_CHANNEL = "workout-reminders";
     private static final long MINUTE = 60_000L;
 
     private enum Kind {
-        REST(401, "rest"), WORKOUT(402, "workout"), STREAK(403, "streak"), CUSTOM(404, "custom");
+        REST(401, "rest"), WORKOUT(402, "workout"), STREAK(403, "streak"), CUSTOM(404, "custom"), TEST(405, "test");
 
         final int id;
         final String key;
@@ -36,6 +44,14 @@ public final class ReminderReceiver extends BroadcastReceiver {
         Kind(int id, String key) {
             this.id = id;
             this.key = key;
+        }
+
+        String dueKey() {
+            return "due." + key;
+        }
+
+        boolean oneShot() {
+            return this == REST || this == TEST;
         }
 
         static Kind fromId(int id) {
@@ -64,10 +80,15 @@ public final class ReminderReceiver extends BroadcastReceiver {
         boolean newWorkout = !workout.equals(saved.getString("workout", ""));
         boolean newStreak = !streak.equals(saved.getString("streak", ""));
         boolean newCustom = !custom.equals(saved.getString("custom", ""));
-        saved.edit().putLong("restAt", restAt)
+        SharedPreferences.Editor changes = saved.edit().putLong("restAt", restAt)
                 .putString("workout", workout).putString("streak", streak)
                 .putString("custom", custom).putString("message", text)
-                .putString("lastWorkout", lastWorkout).apply();
+                .putString("lastWorkout", lastWorkout);
+        if (newRest) changes.remove(Kind.REST.dueKey());
+        if (newWorkout) changes.remove(Kind.WORKOUT.dueKey());
+        if (newStreak) changes.remove(Kind.STREAK.dueKey());
+        if (newCustom) changes.remove(Kind.CUSTOM.dueKey());
+        changes.apply();
         if (newRest) schedule(context, Kind.REST);
         if (newWorkout) schedule(context, Kind.WORKOUT);
         if (newStreak) schedule(context, Kind.STREAK);
@@ -92,6 +113,24 @@ public final class ReminderReceiver extends BroadcastReceiver {
         return context.getSystemService(NotificationManager.class).areNotificationsEnabled();
     }
 
+    static boolean channelBlocked(Context context, boolean rest) {
+        NotificationChannel channel = context.getSystemService(NotificationManager.class)
+                .getNotificationChannel(rest ? REST_CHANNEL : HABIT_CHANNEL);
+        return channel != null && channel.getImportance() == NotificationManager.IMPORTANCE_NONE;
+    }
+
+    static boolean backgroundRestricted(Context context) {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+                context.getSystemService(ActivityManager.class).isBackgroundRestricted();
+    }
+
+    static void testReminder(Context context) {
+        if (!notificationsEnabled(context) || channelBlocked(context, false)) return;
+        long due = System.currentTimeMillis() + 20_000;
+        if (preferences(context).edit().putLong(Kind.TEST.dueKey(), due).commit())
+            schedule(context, Kind.TEST);
+    }
+
     private static String safeTime(String value) {
         return value.matches("(?:[01]\\d|2[0-3]):[0-5]\\d") ? value : "";
     }
@@ -103,31 +142,55 @@ public final class ReminderReceiver extends BroadcastReceiver {
     private static void schedule(Context context, Kind kind) {
         SharedPreferences saved = preferences(context);
         ZonedDateTime now = ZonedDateTime.now();
-        long due = kind == Kind.REST ? saved.getLong("restAt", 0)
+        long nowMillis = now.toInstant().toEpochMilli();
+        long booked = saved.getLong(kind.dueKey(), 0);
+        long due = booked;
+        if (due == 0 && kind != Kind.TEST) due = kind == Kind.REST
+                ? saved.getLong("restAt", 0)
                 : nextReminder(saved.getString(kind.key, ""), kind == Kind.STREAK, now);
         Intent intent = new Intent(context, ReminderReceiver.class).setAction(DELIVER)
-                .putExtra("kind", kind.id).putExtra("due", due);
+                .putExtra("kind", kind.id).putExtra(DUE_EXTRA, due);
         AlarmManager alarms = context.getSystemService(AlarmManager.class);
-        if (due <= now.toInstant().toEpochMilli()) {
+        JobScheduler jobs = context.getSystemService(JobScheduler.class);
+        if (due == 0) {
             PendingIntent old = PendingIntent.getBroadcast(context, kind.id, intent,
                     PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
             if (old != null) {
                 alarms.cancel(old);
                 old.cancel();
             }
+            jobs.cancel(kind.id);
+            return;
+        }
+        // The receiver and the job share one durable deadline. Reopening the Activity
+        // must never replace a scheduled occurrence with tomorrow's reminder.
+        if (booked != due && !saved.edit().putLong(kind.dueKey(), due).commit()) return;
+        if (due <= nowMillis) {
+            deliver(context, kind.id, due);
             return;
         }
         PendingIntent delivery = PendingIntent.getBroadcast(context, kind.id, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        if (kind == Kind.REST && canScheduleRestExactly(context)) {
-            try {
-                alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, due, delivery);
-                return;
-            } catch (SecurityException ignored) {
-                // The system can revoke precise alarm access between applying settings and scheduling.
-            }
+        boolean exact = canScheduleRestExactly(context);
+        try {
+            if (exact) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, due, delivery);
+            else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, due, delivery);
+        } catch (SecurityException ignored) {
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, due, delivery);
         }
-        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, due, delivery);
+
+        JobInfo existing = jobs.getPendingJob(kind.id);
+        if (existing == null || existing.getExtras().getLong(DUE_EXTRA) != due) {
+            PersistableBundle extras = new PersistableBundle();
+            extras.putLong(DUE_EXTRA, due);
+            long wait = due - nowMillis + (kind.oneShot() ? 30_000 : 2 * MINUTE);
+            try {
+                jobs.schedule(new JobInfo.Builder(kind.id, new ComponentName(context, ReminderJob.class))
+                        .setExtras(extras).setPersisted(true)
+                        .setMinimumLatency(wait).setOverrideDeadline(wait + 2 * MINUTE)
+                        .build());
+            } catch (IllegalStateException ignored) {}
+        }
     }
 
     static long nextReminder(String time, boolean weekly, ZonedDateTime now) {
@@ -143,18 +206,31 @@ public final class ReminderReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         if (!DELIVER.equals(intent.getAction())) {
+            if (Intent.ACTION_TIME_CHANGED.equals(intent.getAction()) || Intent.ACTION_TIMEZONE_CHANGED.equals(intent.getAction())) {
+                preferences(context).edit().remove(Kind.WORKOUT.dueKey()).remove(Kind.CUSTOM.dueKey())
+                        .remove(Kind.STREAK.dueKey()).apply();
+            }
             reschedule(context);
             return;
         }
-        Kind kind = Kind.fromId(intent.getIntExtra("kind", 0));
+        deliver(context, intent.getIntExtra("kind", 0), intent.getLongExtra(DUE_EXTRA, 0));
+    }
+
+    static void deliver(Context context, int id, long due) {
+        Kind kind = Kind.fromId(id);
         if (kind == null) return;
         SharedPreferences saved = preferences(context);
-        long due = intent.getLongExtra("due", 0);
         long now = System.currentTimeMillis();
-        if (kind == Kind.REST) {
-            if (due <= 0 || saved.getLong("restAt", 0) != due || due > now) return;
-            saved.edit().remove("restAt").apply();
-            if (now - due < 10 * MINUTE) show(context, kind, "Rest complete", "Your next set is ready.");
+        if (!isDue(saved.getLong(kind.dueKey(), 0), due, now)) return;
+        SharedPreferences.Editor claim = saved.edit().remove(kind.dueKey());
+        if (kind == Kind.REST) claim.remove("restAt");
+        if (!claim.commit()) return;
+        if (kind.oneShot()) {
+            schedule(context, kind);
+            if (now - due < 10 * MINUTE) {
+                if (kind == Kind.REST) show(context, kind, "Rest complete", "Your next set is ready.");
+                else show(context, kind, "Fibrune test reminder", "Background reminders are working.");
+            }
             return;
         }
 
@@ -174,6 +250,10 @@ public final class ReminderReceiver extends BroadcastReceiver {
             String message = saved.getString("message", "");
             show(context, kind, "Fibrune reminder", message.isEmpty() ? "You have a reminder." : message);
         }
+    }
+
+    static boolean isDue(long saved, long delivered, long now) {
+        return delivered > 0 && saved == delivered && now >= delivered;
     }
 
     static boolean weeklyStreakAtRisk(String lastWorkout, LocalDate today) {
@@ -197,6 +277,8 @@ public final class ReminderReceiver extends BroadcastReceiver {
         PendingIntent tap = PendingIntent.getActivity(context, kind.id, open, PendingIntent.FLAG_IMMUTABLE);
         Notification notification = new Notification.Builder(context, channel.getId())
                 .setSmallIcon(R.drawable.fibrune_notification)
+                .setLargeIcon(Icon.createWithResource(context, R.drawable.fibrune))
+                .setColor(Color.rgb(193, 251, 88))
                 .setContentTitle(title)
                 .setContentText(message)
                 .setStyle(new Notification.BigTextStyle().bigText(message))

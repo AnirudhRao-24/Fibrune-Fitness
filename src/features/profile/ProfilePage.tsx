@@ -7,6 +7,7 @@ import {
   Database,
   Dumbbell,
   LogOut,
+  Pencil,
   ShieldCheck,
   Target,
   UserRound,
@@ -24,6 +25,7 @@ import {
 import type { SessionAccount } from "../../storage/session";
 import { ActivityLevel } from "./ActivityLevel";
 import { CloudSync } from "./CloudSync";
+import { ProfileAvatar } from "./ProfileAvatar";
 import { maxNotesLength } from "../../storage/journalInput";
 import { MeasurementFields } from "./Measurements";
 import {
@@ -39,6 +41,8 @@ export function ProfilePage({
   p,
   initialSection,
   account,
+  avatar,
+  editIdentity,
   logout,
   notifications,
   backup,
@@ -52,6 +56,8 @@ export function ProfilePage({
   p: Profile;
   initialSection: number;
   account: SessionAccount;
+  avatar?: string;
+  editIdentity: () => void;
   logout: () => void;
   notifications: () => void;
   backup: () => void;
@@ -66,15 +72,9 @@ export function ProfilePage({
     [draft, edit] = useState({ ...p, name: p.name }),
     [message, note] = useState("");
   const target = targets(draft);
-  const changed = JSON.stringify(p) !== JSON.stringify(draft);
+  const nextProfile = { ...draft, name: p.name };
+  const changed = JSON.stringify(p) !== JSON.stringify(nextProfile);
   const authLabel = account.guest ? "Guest" : "Signed in";
-  const initials = p.name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase();
   const goal =
     p.goal === "Hypertrophy"
       ? "Build muscle"
@@ -130,9 +130,7 @@ export function ProfilePage({
   return (
     <div className="profilePage">
       <section className="profileHero" aria-label="Profile overview">
-        <div className="profileAvatar" aria-hidden="true">
-          {initials || "F"}
-        </div>
+        <ProfileAvatar name={p.name} photo={avatar ?? account.googleAvatar} />
         <div className="profileName">
           <h2>{p.name}</h2>
           {account.email && <p>{account.email}</p>}
@@ -148,6 +146,9 @@ export function ProfilePage({
           </span>
         </div>
         <div className="profileActions">
+          <button type="button" onClick={editIdentity}>
+            <Pencil /> Edit profile
+          </button>
           <button type="button" onClick={notifications}>
             <Bell /> Notifications
           </button>
@@ -204,11 +205,6 @@ export function ProfilePage({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (!draft.name.trim()) {
-              select(0);
-              note("Enter a display name.");
-              return;
-            }
             if (target.carbs < 0 || !Number.isFinite(target.carbs)) {
               select(2);
               note(
@@ -216,23 +212,13 @@ export function ProfilePage({
               );
               return;
             }
-            commit({ ...draft, name: draft.name.trim() });
+            commit(nextProfile);
           }}
         >
           <section hidden={tab !== 0} onInvalidCapture={() => select(0)}>
             <h2>Personal details</h2>
             <p>Body measurements are used to estimate your daily targets.</p>
             <div className="formGrid">
-              <label className="full">
-                Display name
-                <input
-                  maxLength={60}
-                  autoComplete="nickname"
-                  value={draft.name}
-                  required
-                  onChange={(e) => patch({ name: e.target.value })}
-                />
-              </label>
               {numeric("age", "Age (years)", 18, 110)}
               {choices("sex", "Sex for calorie estimate", ["Male", "Female"])}
               {numeric("bodyFat", "Body fat (% optional)", 1, 99)}

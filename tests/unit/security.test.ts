@@ -4,6 +4,7 @@ import { readBackup, readJournalJson } from "../../src/storage/journalInput.ts";
 import { spreadsheetCsv } from "../../src/shared/spreadsheetCsv.ts";
 import { parseDaily } from "../../src/domain/planning.ts";
 import { needsProfileSetup } from "../../src/storage/session.ts";
+import { googleAvatarUrl } from "../../src/shared/images.ts";
 
 function backup() {
   return {
@@ -35,6 +36,16 @@ test("returning journals with training history skip an obsolete setup flag", () 
   assert.equal(needsProfileSetup(saved), true);
   saved.data.setup = false;
   assert.equal(needsProfileSetup(saved), false);
+});
+
+test("Google account photos use only HTTPS Google image hosts and stored avatars must be images", () => {
+  const googlePhoto = "https://lh3.googleusercontent.com/a/example";
+  assert.equal(googleAvatarUrl(googlePhoto), googlePhoto);
+  assert.equal(googleAvatarUrl("https://lh3.googleusercontent.com.example.test/a"), undefined);
+  assert.equal(googleAvatarUrl("http://lh3.googleusercontent.com/a"), undefined);
+  assert.equal(googleAvatarUrl("https://user@lh3.googleusercontent.com/a"), undefined);
+  const journal = backup();
+  assert.throws(() => readBackup(JSON.stringify({ ...journal, data: { ...journal.data, avatar: googlePhoto } })), /invalid data/);
 });
 
 test("unsafe object keys and invalid dates are rejected", () => {
