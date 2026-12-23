@@ -16,7 +16,8 @@ import {
   splits,
   type Plan,
 } from "../../domain/planning";
-import { day, previous } from "../../domain/tracking";
+import { day } from "../../domain/tracking";
+import { draftWorkoutSet, priorWorkingSets } from "../../domain/workoutSets";
 import { print } from "../../shared/format";
 import { Map2D } from "../body/Map2D";
 import { muscleLabel, muscleSearchText } from "../body/regions";
@@ -81,13 +82,10 @@ export function WeeklyPlanner({
     week[index].reduce((v, s) => v + s.f * (e.weights[s.name] || 0), 0);
   const start = () => {
     const next = moves.flatMap((m) => {
-      const prior = previous(d.log, m.name);
-      return Array.from({ length: count(m, plan) }, (_, i) => ({
-        name: m.name,
-        kg: prior[i]?.kg ?? 0,
-        reps: prior[i]?.reps ?? prior.at(-1)?.reps ?? 0,
-        rpe: 0,
-      }));
+      const exercise = lib.find((entry) => entry.name === m.name);
+      if (!exercise) return [];
+      const prior = priorWorkingSets(d.log, exercise);
+      return Array.from({ length: count(m, plan) }, (_, i) => draftWorkoutSet(m.name, prior, i));
     });
     change([...sets, ...next]);
     navigate(1);

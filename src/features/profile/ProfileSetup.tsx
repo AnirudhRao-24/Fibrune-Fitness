@@ -180,6 +180,7 @@ export function ProfileSetup({
               <button
                 type="button"
                 onClick={async () => {
+                  if (!confirm("Log out and return to sign-in?")) return;
                   wait(true);
                   try {
                     await account.signOut();

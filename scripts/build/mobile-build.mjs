@@ -54,6 +54,9 @@ fs.writeFileSync(
   `const scope=self.registration.scope
 const prefix=scope+"${prefix}",version=scope+"${key}"
 self.addEventListener("install",e=>e.waitUntil(caches.open(version).then(c=>c.addAll(${JSON.stringify(files)}))))
+self.addEventListener("message",e=>{
+ if(e.data?.type==="FIBRUNE_APPLY_UPDATE"&&e.source?.url?.startsWith(scope))e.waitUntil(self.skipWaiting())
+})
 self.addEventListener("activate",e=>e.waitUntil((async()=>{
  for(const k of await caches.keys())if(k.startsWith(prefix)&&k!==version)await caches.delete(k)
  await self.clients.claim()

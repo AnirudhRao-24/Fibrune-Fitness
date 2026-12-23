@@ -1,16 +1,18 @@
 import { Check, Dumbbell, Plus, ScanLine, Star, Trash2, X } from "lucide-react";
 import React, { useState } from "react";
 import { type Workspace } from "../../app/useWorkspace";
-import { date, num } from "../../components/fields";
-import { clock, day, logTime, previous } from "../../domain/tracking";
+import { date } from "../../components/fields";
+import type { SetLog } from "../../domain/engine";
+import { clock, day, logTime } from "../../domain/tracking";
+import { setIssue, setLimits } from "../../domain/workoutSets";
 import { Demo } from "./Demo";
 import { Live } from "./Live";
 import { SidePicker as Side } from "./SidePicker";
 
-import { progress } from "../../domain/planning";
 import { muscleLabel } from "../body/regions";
 import { formatMeasurement } from "../../shared/format";
-import { validSets, WorkoutCorrection } from "./WorkoutCorrection";
+import { SetFeedback, SetInputs, SetRecommendation } from "./SetEntry";
+import { WorkoutCorrection } from "./WorkoutCorrection";
 
 export function TrainPage({
   d,
@@ -34,6 +36,16 @@ export function TrainPage({
 }: Workspace) {
   const [workoutDate, setWorkoutDate] = useState(day());
   const [editing, edit] = useState<number>();
+  function checkSets(entries: SetLog[], draft = false) {
+    for (const set of entries) {
+      const issue = setIssue(set, lib.find((exercise) => exercise.name === set.name), p.units, draft);
+      if (issue) {
+        tell(`${set.name} · ${issue}`);
+        return false;
+      }
+    }
+    return true;
+  }
   return (
     <div className="dashboard trainingBoard">
       <article className="workPanel">
@@ -72,16 +84,18 @@ export function TrainPage({
         )}
         {sets.length > 0 && (
           <small className="setHint">
-            Reps and effort (RPE 1–10) are required. Leave weight blank for
-            bodyweight sets.
+            Enter your reps or duration and the effort you felt. Use zero added load for unweighted sets.
           </small>
         )}
         {sets.map((s, i) => {
-          const e = lib.find((x) => x.name === s.name)!;
-          const prior = previous(log, s.name);
+          const e = lib.find((x) => x.name === s.name);
+          const firstMovement = sets[i - 1]?.name !== s.name;
+          const firstSide = firstMovement || (sets[i - 1]?.side || "Both") !== (s.side || "Both");
+          const update = (patch: Partial<SetLog>) =>
+            change(sets.map((set, index) => index === i ? { ...set, ...patch } : set));
           return (
             <React.Fragment key={i}>
-              {sets[i - 1]?.name !== s.name && (
+              {firstMovement && e && (
                 <details>
                   <summary>{s.name}</summary>
                   <p>
@@ -94,40 +108,13 @@ export function TrainPage({
                   </button>
                 </details>
               )}
-              {prior.length > 0 && sets[i - 1]?.name !== s.name && (
-                <p className="prior">
-                  Last ·{" "}
-                  {prior
-                    .map(
-                      (a) =>
-                        +(a.kg * factor).toFixed(1) +
-                        (factor === 1 ? " kg" : " lb") +
-                        " × " +
-                        a.reps,
-                    )
-                    .join(" / ")}
-                </p>
-              )}
               <div className="setMeta">
-                <Side
-                  s={s}
-                  update={(patch) =>
-                    change(
-                      sets.map((a, j) => (j === i ? { ...a, ...patch } : a)),
-                    )
-                  }
-                />
-                {i === 0 || sets[i - 1].name !== s.name ? (
-                  <small>
-                    {e.pattern !== "cardio" &&
-                      progress(
-                        prior.filter(
-                          (a) => (a.side || "Both") === (s.side || "Both"),
-                        ),
-                      )}
-                  </small>
-                ) : null}
+                <Side s={s} update={update} />
               </div>
+              {firstSide && e && (
+                <SetRecommendation exercise={e} profile={p} log={log} side={s.side}
+                  apply={s.done ? undefined : update} />
+              )}
               <div className={"fields " + (s.done ? "complete" : "")}>
                 {d.live ? (
                   <button
@@ -135,16 +122,8 @@ export function TrainPage({
                     aria-label={"Complete set " + (i + 1)}
                     aria-pressed={!!s.done}
                     onClick={() => {
-                      if (
-                        !s.done &&
-                        (!(s.reps > 0) || s.kg < 0 || s.rpe < 1 || s.rpe > 10)
-                      )
-                        return tell("Enter a valid set first.");
-                      change(
-                        sets.map((a, j) =>
-                          i === j ? { ...s, done: !s.done } : a,
-                        ),
-                      );
+                      if (!s.done && !checkSets([s])) return;
+                      update({ done: !s.done });
                       save({
                         restEnd: s.done
                           ? 0
@@ -157,30 +136,7 @@ export function TrainPage({
                 ) : (
                   <b>#{i + 1}</b>
                 )}
-                {(["reps", "kg", "rpe"] as const).map((k) => (
-                  <label key={k}>
-                    {k === "kg"
-                      ? factor === 1
-                        ? "kg"
-                        : "lb"
-                      : k === "reps" && e.pattern === "cardio"
-                        ? "minutes"
-                        : k}
-                    {num(
-                      k === "kg" ? +(s.kg * factor).toFixed(2) : s[k],
-                      (v) =>
-                        change(
-                          sets.map((a, j) =>
-                            j === i
-                              ? { ...a, [k]: k === "kg" ? v / factor : v }
-                              : a,
-                          ),
-                        ),
-                      k === "kg" ? 0 : 1,
-                      k === "rpe" ? 10 : 1000,
-                    )}
-                  </label>
-                ))}
+                <SetInputs set={s} exercise={e} units={p.units} update={update} />
                 <button
                   title="Duplicate set"
                   onClick={() =>
@@ -200,6 +156,7 @@ export function TrainPage({
                   <X />
                 </button>
               </div>
+              <SetFeedback set={s} exercise={e} units={p.units} />
             </React.Fragment>
           );
         })}
@@ -230,6 +187,7 @@ export function TrainPage({
             <button
               disabled={!sets.length}
               onClick={() => {
+                if (!checkSets(sets, true)) return;
                 void save(
                   {
                     templates: [
@@ -250,8 +208,7 @@ export function TrainPage({
               className="primary"
               disabled={!finishSets.length || pending}
               onClick={() => {
-                if (!validSets(finishSets))
-                  return tell("Check reps, load and RPE (1–10).");
+                if (!checkSets(finishSets)) return;
                 if (
                   d.live &&
                   finishSets.length < sets.length &&
@@ -368,9 +325,7 @@ export function TrainPage({
               {w.sets.map((s, j) => (
                 <p key={j}>
                   {s.name} · {s.reps}{" "}
-                  {lib.find((e) => e.name === s.name)?.pattern === "cardio"
-                    ? "min"
-                    : "reps"}{" "}
+                  {setLimits(lib.find((e) => e.name === s.name)).quantity.toLowerCase()}{" "}
                   · {formatMeasurement(s.kg * factor)}{" "}
                   {factor === 1 ? "kg" : "lb"} · RPE {s.rpe}
                   {s.side && s.side !== "Both" ? " · " + s.side : ""}

@@ -7,8 +7,10 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.CancellationSignal;
+import android.provider.Settings;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -48,6 +50,7 @@ public final class MainActivity extends Activity {
     private static final int PICK_FILE = 1;
     private static final int EXPORT_FILE = 2;
     private static final int CAMERA = 3;
+    private static final int NOTIFICATIONS = 4;
     private static final String APP_ORIGIN = "https://" + HOST;
     private static final int MAX_EXPORT_CHARS = 16_000_000;
 
@@ -55,6 +58,8 @@ public final class MainActivity extends Activity {
     private PermissionRequest cameraRequest;
     private String exportBody;
     private CancellationSignal googleRequest;
+    private String googleRequestId;
+    private JavaScriptReplyProxy notificationReply;
     private WebView web;
 
     @Override
@@ -116,7 +121,7 @@ public final class MainActivity extends Activity {
                             "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
                             + "img-src 'self' data: blob: https://raw.githubusercontent.com; font-src 'self' data:; "
                             + "connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com "
-                            + "https://firestore.googleapis.com; media-src blob:; manifest-src 'self'; "
+                            + "https://firestore.googleapis.com https://api.github.com; media-src blob:; manifest-src 'self'; "
                             + "frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'");
                     return new WebResourceResponse(
                             mimeType(asset), null, 200, "OK", headers,
@@ -161,6 +166,7 @@ public final class MainActivity extends Activity {
         });
 
         setContentView(web);
+        ReminderReceiver.reschedule(this);
         web.loadUrl("https://" + HOST + WEB_ROOT + "index.html");
     }
 
@@ -188,6 +194,10 @@ public final class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if (code == NOTIFICATIONS) {
+            sendNotificationStatus();
+            return;
+        }
         if (code != CAMERA || cameraRequest == null) return;
         PermissionRequest request = cameraRequest;
         cameraRequest = null;
@@ -202,15 +212,63 @@ public final class MainActivity extends Activity {
         if (body == null || body.length() > MAX_EXPORT_CHARS * 2) return;
         try {
             JSONObject request = new JSONObject(body);
-            if ("google".equals(request.optString("action"))) {
+            String action = request.optString("action");
+            if ("google".equals(action)) {
                 String id = request.optString("requestId");
                 if (id.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))
                     chooseGoogleAccount(id, reply);
-            } else if ("export".equals(request.optString("action"))) {
+            } else if ("cancelGoogle".equals(action)) {
+                if (request.optString("requestId").equals(googleRequestId)) cancelGoogleRequest();
+            } else if ("export".equals(action)) {
                 export(request.optString("filename"), request.optString("body"));
+            } else if ("setReminders".equals(action) && body.length() <= 1024) {
+                ReminderReceiver.apply(this, request);
+            } else if ("clearReminders".equals(action)) {
+                ReminderReceiver.clear(this);
+            } else if ("notificationStatus".equals(action)) {
+                notificationReply = reply;
+                sendNotificationStatus();
+            } else if ("requestNotifications".equals(action)) {
+                notificationReply = reply;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATIONS);
+                } else sendNotificationStatus();
+            } else if ("notificationSettings".equals(action)) {
+                openSettings(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+            } else if ("exactRestSettings".equals(action) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                openSettings(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName())));
             }
         } catch (JSONException ignored) {
             // Ignore malformed messages from the app frame.
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        sendNotificationStatus();
+    }
+
+    private void openSettings(Intent intent) {
+        try {
+            startActivity(intent);
+        } catch (ActivityNotFoundException ignored) {
+            message("Open Fibrune’s settings on this device.");
+        }
+    }
+
+    private void sendNotificationStatus() {
+        if (notificationReply == null) return;
+        try {
+            notificationReply.postMessage(new JSONObject()
+                    .put("type", "fibrune.notifications")
+                    .put("enabled", ReminderReceiver.notificationsEnabled(this))
+                    .put("exactRest", ReminderReceiver.canScheduleRestExactly(this))
+                    .toString());
+        } catch (JSONException | IllegalStateException ignored) {
+            notificationReply = null;
         }
     }
 
@@ -245,12 +303,14 @@ public final class MainActivity extends Activity {
                         .build())
                 .build();
         googleRequest = new CancellationSignal();
-        CredentialManager.create(this).getCredentialAsync(
-                this, request, googleRequest, this::runOnUiThread,
+        googleRequestId = requestId;
+        try {
+            CredentialManager.create(this).getCredentialAsync(
+                    this, request, googleRequest, this::runOnUiThread,
                 new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
                     @Override
                     public void onResult(GetCredentialResponse response) {
-                        googleRequest = null;
+                        if (!finishGoogleRequest(requestId)) return;
                         if (!(response.getCredential() instanceof CustomCredential)) {
                             googleResult(reply, requestId, null, "credential");
                             return;
@@ -270,11 +330,28 @@ public final class MainActivity extends Activity {
 
                     @Override
                     public void onError(GetCredentialException error) {
-                        googleRequest = null;
+                        if (!finishGoogleRequest(requestId)) return;
                         googleResult(reply, requestId, null,
                                 error instanceof GetCredentialCancellationException ? "cancelled" : "unavailable");
                     }
                 });
+        } catch (RuntimeException error) {
+            if (finishGoogleRequest(requestId)) googleResult(reply, requestId, null, "unavailable");
+        }
+    }
+
+    private boolean finishGoogleRequest(String requestId) {
+        if (!requestId.equals(googleRequestId)) return false;
+        googleRequest = null;
+        googleRequestId = null;
+        return true;
+    }
+
+    private void cancelGoogleRequest() {
+        CancellationSignal pending = googleRequest;
+        googleRequest = null;
+        googleRequestId = null;
+        if (pending != null) pending.cancel();
     }
 
     private void googleResult(JavaScriptReplyProxy reply, String requestId, String token, String error) {
@@ -293,7 +370,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (googleRequest != null) googleRequest.cancel();
+        cancelGoogleRequest();
         super.onDestroy();
     }
 

@@ -76,13 +76,13 @@ Guest journals and older local password accounts stay in the installation where 
 5. Create a Standard edition Firestore database with ID `(default)`. Publish the contents of [firestore.rules](firestore.rules) under **Firestore Database → Rules**, or use `firebase deploy --only firestore:rules --project YOUR_PROJECT_ID` with an authorized Firebase CLI account.
 6. Restart the development server and open its localhost address. For hosting, rebuild with `npm run build:mobile` and serve `dist/mobile/` over HTTPS.
 
-Google sign-in uses Android Credential Manager in the APK and a browser pop-up in the hosted web app. Standalone HTML opened from a file supports guest and local password accounts. Use the local HTTP launcher for Firebase sign-in on desktop. See [Firebase's Android guide](https://firebase.google.com/docs/auth/android/google-signin) and [web guide](https://firebase.google.com/docs/auth/web/google-signin).
+Google sign-in uses Android Credential Manager in the APK and a browser pop-up in the hosted web app. Use the local HTTP launcher to sign up or sign in on desktop. Standalone HTML opened from a file supports guest journals and existing offline profiles. See [Firebase's Android guide](https://firebase.google.com/docs/auth/android/google-signin) and [web guide](https://firebase.google.com/docs/auth/web/google-signin).
 
 Firebase Authentication scopes a cloud journal to its account ID. Local password accounts and guest journals stay separate. To move an existing local or guest journal into Firebase, export it, sign in with your Firebase account, and restore the backup.
 
 ### Cloud journal
 
-Signed-in changes save to a device cache first. Fibrune compresses the journal losslessly and checks the saved data when restoring it. Firestore stores the backup in parts under `users/{uid}/fibruneJournal`. Pending changes sync when the account is open and connected. If two devices saved different versions, **Profile → Account** offers the cloud copy and **Backup & export** lets you keep the local version first.
+Signed-in changes save to a device cache first. Fibrune compresses the journal losslessly and checks the saved data when restoring it. Firestore stores the backup in parts under `users/{uid}/fibruneJournal`. Logging out waits for pending changes to sync. If you choose to leave while offline, saved changes stay available to that account on the same device. If two devices saved different versions, **Profile → Account** offers the synced version and **Backup & export** lets you keep the device copy first.
 
 ## Working on the code
 

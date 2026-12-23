@@ -9,14 +9,15 @@ export function nativeGoogleToken() {
   return new Promise<string>((resolve, reject) => {
     const timer = window.setTimeout(() => {
       stop();
+      try { bridge.postMessage(JSON.stringify({ action: "cancelGoogle", requestId })); } catch {}
       reject(Error("Google sign-in timed out. Try again."));
-    }, 120_000);
+    }, 60_000);
     function stop() {
       window.clearTimeout(timer);
-      bridge?.removeEventListener("message", receive);
+      if (bridge?.onmessage === receive) bridge.onmessage = null;
     }
-    function receive(event: Event) {
-      if (!(event instanceof MessageEvent) || typeof event.data !== "string") return;
+    function receive(event: { data: unknown }) {
+      if (typeof event?.data !== "string") return;
       let reply: { type?: string; requestId?: string; token?: string; error?: string };
       try {
         reply = JSON.parse(event.data);
@@ -32,7 +33,7 @@ export function nativeGoogleToken() {
       else
         reject(Error("Google sign-in is unavailable. Check Google Play services or sign in with email."));
     }
-    bridge.addEventListener("message", receive);
+    bridge.onmessage = receive;
     try {
       bridge.postMessage(JSON.stringify({ action: "google", requestId }));
     } catch (error) {

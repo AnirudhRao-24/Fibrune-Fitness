@@ -1,11 +1,12 @@
 import { Dropdown } from "../components/Dropdown";
 import { Plus, ScanLine, Star, X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { date, select } from "../components/fields";
 import { Checkin } from "../features/journal/Checkin";
 import { Recipe } from "../features/nutrition/Recipe";
 import { Scanner } from "../features/nutrition/Scanner";
 import { Backup } from "../features/profile/Backup";
+import { NotificationSettings } from "../features/profile/ReminderSettings";
 import { Demo } from "../features/training/Demo";
 import { muscleLabel } from "../features/body/regions";
 import { gear } from "./data";
@@ -48,8 +49,11 @@ export function Dialogs({
   props,
   favorites,
   error,
+  logout,
+  reminders,
 }: Workspace) {
   const overlay = useRef<HTMLDialogElement>(null);
+  const [signingOut, wait] = useState(false);
   useEffect(() => {
     const dialog = overlay.current!;
     dialog.showModal();
@@ -63,13 +67,13 @@ export function Dialogs({
       ref={overlay}
       className="shade studioOverlay"
       aria-labelledby="dialog-title"
-      onCancel={(event) => { event.preventDefault(); open(""); }}
-      onMouseDown={(e) => e.target === e.currentTarget && open("")}
+      onCancel={(event) => { event.preventDefault(); if (!signingOut) open(""); }}
+      onMouseDown={(e) => e.target === e.currentTarget && !signingOut && open("")}
     >
       <article className="dialog studioSheet">
         <h2 aria-labelledby="dialog-title">
           <span id="dialog-title">{sel ? muscleLabel(sel.name) : modal}</span>
-          <button className="link" aria-label="Close" onClick={() => open("")}>
+          <button className="link" aria-label="Close" disabled={signingOut} onClick={() => open("")}>
             <X />
           </button>
         </h2>
@@ -92,6 +96,22 @@ export function Dialogs({
           }}
         />
         {modal === "Daily check-in" && <Checkin {...props} />}
+        {modal === "Notifications" && <NotificationSettings {...reminders} />}
+        {modal === "Log out" && (
+          <>
+            <p>{account.guest
+              ? "Your guest journal stays on this device. Choose Continue as guest to reopen it."
+              : "Sign in again to reopen your journal. Fibrune will finish any pending sync before you leave."}</p>
+            {signingOut && <p role="status">Logging out…</p>}
+            <div className="row">
+              <button type="button" autoFocus disabled={signingOut} onClick={() => open("")}>Cancel</button>
+              <button type="button" className="primary" disabled={signingOut} onClick={async () => {
+                wait(true);
+                try { await logout(); } finally { wait(false); }
+              }}>Log out</button>
+            </div>
+          </>
+        )}
         {modal === "Scan barcode" && (
           <Scanner
             d={d}

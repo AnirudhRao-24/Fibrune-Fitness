@@ -3,14 +3,17 @@ import { useRef, useState } from "react";
 import logo from "../../../assets/branding/icon-192.png";
 import { Sculpture } from "../../components/Sculpture";
 import { startGuest } from "../../storage/guestJournal";
+import { JournalOpenError } from "../../storage/firebaseJournal";
 import { login } from "../../storage/vault";
 import { maxPasswordLength, minNewPasswordLength } from "../../storage/credentials";
 import { readJournalJson, validateJournal } from "../../storage/journalInput";
 import type { SessionAccount } from "../../storage/session";
 import {
+  endSignIn,
   firebaseEmailLogin,
   loginWithGoogle,
   resetFirebasePassword,
+  resumeFirebase,
 } from "./firebaseAuth";
 import {
   firebaseAvailable,
@@ -21,7 +24,7 @@ import { GoogleIcon } from "./GoogleIcon";
 
 const latestAttempt = { password: 0, reset: 0 };
 
-function signInMessage(cause: unknown) {
+function signInMessage(cause: unknown, google = false) {
   const code =
     cause instanceof Error && "code" in cause ? cause.code : undefined;
   switch (code) {
@@ -42,6 +45,8 @@ function signInMessage(cause: unknown) {
     case "auth/account-exists-with-different-credential":
       return "Try the sign-in method you used to create this account.";
     case "auth/invalid-credential":
+      if (google) return "Google could not confirm this sign-in. Choose your account again.";
+      return "Check your email address and password, then try again.";
     case "auth/wrong-password":
     case "auth/user-not-found":
       return "Check your email address and password, then try again.";
@@ -61,9 +66,11 @@ function signInMessage(cause: unknown) {
 export function SignIn({
   enter,
   initialError = "",
+  initialJournalFailure = false,
 }: {
   enter: (session: SessionAccount) => void;
   initialError?: string;
+  initialJournalFailure?: boolean;
 }) {
   const firebaseEmail = firebaseAvailable() && firebaseEmailEnabled;
   const [signup, mode] = useState(false),
@@ -71,11 +78,11 @@ export function SignIn({
     [show, reveal] = useState(false),
     [busy, wait] = useState(false),
     [error, note] = useState(initialError),
+    [journalFailed, setJournalFailed] = useState(initialJournalFailure),
     [status, announce] = useState("");
   const running = useRef(false);
   const portrait = useRef<HTMLDivElement>(null);
   const legacy =
-    !cloud &&
     !!localStorage.getItem("myotwin") &&
     !localStorage.getItem("fibrune.imported");
   function switchMode() {
@@ -104,13 +111,16 @@ export function SignIn({
     running.current = false;
     wait(false);
   }
-  async function run(fn: () => Promise<SessionAccount>, action?: "password") {
-    if (!begin(action)) return;
+  async function run(fn: () => Promise<SessionAccount>, action?: "password" | "google") {
+    if (!begin(action === "password" ? action : undefined)) return;
     try {
       enter(await fn());
     } catch (e) {
-      note(signInMessage(e));
+      note(signInMessage(e, action === "google"));
+      if (e instanceof JournalOpenError) setJournalFailed(true);
+    } finally {
       end();
+      announce("");
     }
   }
   async function reset(form: HTMLFormElement | null) {
@@ -170,7 +180,7 @@ export function SignIn({
             disabled={busy}
             className="googleSignIn"
             onClick={() => {
-              if (firebaseAvailable()) void run(loginWithGoogle);
+              if (firebaseAvailable()) void run(() => loginWithGoogle(announce), "google");
               else {
                 announce("");
                 note(googleUnavailableMessage());
@@ -180,12 +190,28 @@ export function SignIn({
             <GoogleIcon />
             Continue with Google
           </button>
-          <button disabled={busy} className="guest" onClick={() => run(startGuest)}>
+          <button disabled={busy} className="guest" onClick={() => run(async () => {
+            announce("Opening your guest journal…");
+            await endSignIn();
+            return startGuest();
+          })}>
             <UserRound /> Continue as guest
           </button>
           <div className="divider">or use email</div>
           {error && <div role="alert">{error}</div>}
           {status && <p role="status">{status}</p>}
+          {journalFailed && (
+            <button type="button" className="link" disabled={busy} onClick={() => run(async () => {
+              announce("Opening your journal…");
+              const account = await resumeFirebase();
+              if (account) return account;
+              setJournalFailed(false);
+              throw Error("Your sign-in expired. Please sign in again.");
+            })}>Open journal again</button>
+          )}
+          {!cloud && !firebaseEmail && (
+            <p>Open Fibrune from its launcher or in the installed app to create an account.</p>
+          )}
           <form
             key={String(signup)}
             onSubmit={(e) => {
@@ -197,35 +223,20 @@ export function SignIn({
               if (signup && !name) return note("Enter a display name.");
               if (signup && password !== f.get("confirm"))
                 return note("The passwords don’t match.");
-              if (cloud) {
-                void run(
-                  () => firebaseEmailLogin(
-                    email,
-                    password,
-                    signup ? name : undefined,
-                  ),
-                  "password",
-                );
-                return;
-              }
-              run(async () => {
-                let previous;
-                if (signup && f.get("import")) {
-                  previous = validateJournal({
+              void run(async () => {
+                announce(signup ? "Creating your account…" : "Signing in…");
+                if (!cloud) {
+                  await endSignIn();
+                  return login(email, password);
+                }
+                const account = await firebaseEmailLogin(email, password, signup ? name : undefined, announce);
+                if (signup && f.get("import") && !account.record) {
+                  const previous = validateJournal({
                     data: readJournalJson(localStorage.getItem("myotwin") || "null"),
                     draft: readJournalJson(localStorage.getItem("fibrune-sets") || "[]"),
                   });
                   previous.data.p.name = name;
-                }
-                const account = await login(
-                  email,
-                  password,
-                  signup ? name : undefined,
-                  previous,
-                );
-                if (previous) {
-                  localStorage.removeItem("myotwin");
-                  localStorage.removeItem("fibrune-sets");
+                  await account.save(previous);
                   localStorage.setItem("fibrune.imported", "1");
                 }
                 return account;
@@ -295,13 +306,8 @@ export function SignIn({
             {signup && legacy && (
               <label className="old">
                 <input type="checkbox" name="import" />
-                Move my previous records into this journal and remove the old copy.
+                Copy my previous records into this journal.
               </label>
-            )}
-            {signup && !cloud && (
-              <small>
-                Keep your password somewhere safe. Password reset is unavailable here.
-              </small>
             )}
             {cloud && !signup && (
               <button
@@ -314,16 +320,16 @@ export function SignIn({
               </button>
             )}
             <button className="primary" disabled={busy}>
-              {busy ? "Please wait…" : signup ? "Create account" : "Log in"}
+              {signup ? "Create account" : "Log in"}
               <ArrowRight />
             </button>
           </form>
-          <div className="swapMode">
+          {cloud && <div className="swapMode">
             {signup ? "Already registered?" : "New to Fibrune?"}{" "}
             <button disabled={busy} onClick={switchMode}>
               {signup ? "Log in" : "Sign up"}
             </button>
-          </div>
+          </div>}
           {firebaseEmail && (
             <button
               className="link accountMode"

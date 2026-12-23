@@ -13,6 +13,10 @@ self.addEventListener("install", (e) =>
       ),
   ),
 );
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "FIBRUNE_APPLY_UPDATE" && event.source?.url?.startsWith(self.registration.scope))
+    event.waitUntil(self.skipWaiting());
+});
 self.addEventListener("activate", (e) =>
   e.waitUntil(
     (async () => {

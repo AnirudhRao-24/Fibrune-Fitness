@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { day, previous } from "../domain/tracking";
+import { day } from "../domain/tracking";
+import { draftWorkoutSet, priorWorkingSets } from "../domain/workoutSets";
 import { base, init, seed, type Data } from "./data";
 
 import {
@@ -24,6 +25,7 @@ import type { RecordSet, SessionAccount } from "../storage/session";
 import { useMotion } from "./navigation";
 import { weightFactor } from "../shared/format";
 import type { MuscleSelection } from "../features/body/regions";
+import { useReminders } from "../features/profile/useReminders";
 
 export function useWorkspace({
   account,
@@ -59,7 +61,9 @@ export function useWorkspace({
   const current = React.useRef(journal);
   const saveRevision = React.useRef(0);
   const confirmation = React.useRef("");
+  const leaving = React.useRef(false);
   const { data: d, draft: sets } = journal;
+  const reminders = useReminders(account, d.log, time, d.live ? d.restEnd : 0, tell);
   const { items, name: meal } = d.mealDraft ?? { items: [], name: "" };
   useEffect(() => {
     const id = setInterval(() => tick(Date.now()), 30000);
@@ -69,6 +73,7 @@ export function useWorkspace({
     if (!d.live || !d.restEnd || d.restEnd <= Date.now()) return;
     const id = setTimeout(() => {
       tell("Rest complete");
+      if (reminders.native || !reminders.settings.rest) return;
       navigator.vibrate?.(160);
       if (
         "Notification" in window &&
@@ -81,8 +86,11 @@ export function useWorkspace({
       }
     }, d.restEnd - Date.now());
     return () => clearTimeout(id);
-  }, [d.live, d.restEnd]);
+  }, [d.live, d.restEnd, reminders.native, reminders.settings.rest]);
   async function logout() {
+    if (leaving.current) return;
+    leaving.current = true;
+    if (account.sync) tell("Finishing journal sync…");
     try {
       await account.signOut();
       leave();
@@ -90,7 +98,7 @@ export function useWorkspace({
       if (
         confirm(
           account.sync
-            ? "Log out and discard changes that haven’t synced? Cancel to export a backup first."
+            ? "Log out for now? Changes saved on this device will sync the next time you sign in. Export a backup before uninstalling."
             : "Some changes could not be saved. Log out without those changes?",
         )
       ) {
@@ -101,11 +109,14 @@ export function useWorkspace({
           warning("Could not sign out. Please try again.");
         }
       }
+    } finally {
+      leaving.current = false;
+      tell("");
     }
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.key === "Escape") open("");
+      if (e.key === "Escape" && !leaving.current) open("");
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -222,18 +233,13 @@ export function useWorkspace({
     showMovement(ex);
   }
   function add(name: string) {
-    const session = previous(log, name);
+    const exercise = lib.find((entry) => entry.name === name);
+    if (!exercise) return;
+    const session = priorWorkingSets(log, exercise);
     const index = sets.filter((set) => set.name === name).length;
-    const prior = session[index] || session.at(-1);
     change([
       ...sets,
-      {
-        name,
-        reps: prior?.reps ?? 0,
-        kg: prior?.kg ?? 0,
-        rpe: 0,
-        done: false,
-      },
+      draftWorkoutSet(name, session, index),
     ]);
     find("");
     open("");
@@ -252,17 +258,15 @@ export function useWorkspace({
       return;
     }
     const planned = plan.moves.flatMap((move) => {
-      const recent = previous(log, move.name);
+      const exercise = lib.find((entry) => entry.name === move.name);
+      if (!exercise) return [];
+      const recent = priorWorkingSets(log, exercise);
       return Array.from(
         { length: plan.light ? Math.ceil(move.count / 2) : move.count },
-        (_, i) => ({
-          name: move.name,
-          kg: recent[i]?.kg ?? recent.at(-1)?.kg ?? 0,
-          reps: recent[i]?.reps ?? recent.at(-1)?.reps ?? 0,
-          rpe: 0,
-        }),
+        (_, i) => draftWorkoutSet(move.name, recent, i),
       );
     });
+    if (!planned.length) return;
     navigate(1);
     void save({ live: Date.now(), restEnd: 0 }, undefined, planned);
   }
@@ -347,6 +351,7 @@ export function useWorkspace({
     notice,
     tell,
     logout,
+    reminders,
     save,
     p,
     log,

@@ -29,6 +29,12 @@ function deadline<T>(request: Promise<T>, milliseconds: number): Promise<T> {
   });
 }
 
+export class JournalOpenError extends Error {
+  constructor(cause: unknown) {
+    super("You’re signed in. We couldn’t check your saved journal. Try opening it again.", { cause });
+  }
+}
+
 export class FirebaseJournal implements SessionAccount {
   readonly guest = false;
   readonly id: string;
@@ -56,13 +62,13 @@ export class FirebaseJournal implements SessionAccount {
     restoreCloudCopy: () => this.restoreCloudCopy(),
   };
 
-  constructor(private auth: Auth, user: User) {
+  constructor(private auth: Auth, user: User, displayName?: string) {
     this.id = user.uid;
     this.provider = user.providerData.some((record) => record.providerId === "google.com")
       ? "google"
       : "firebase-email";
     this.email = user.email || "";
-    this.name = user.displayName?.trim().slice(0, 60) || this.email.split("@")[0] || "Athlete";
+    this.name = (displayName ?? user.displayName)?.trim().slice(0, 60) || this.email.split("@")[0] || "Athlete";
     this.cloud = new CloudJournal(this.auth.app, this.id);
   }
 
@@ -145,10 +151,7 @@ export class FirebaseJournal implements SessionAccount {
         }
       } catch (cause) {
         if (!saved) {
-          throw new Error(
-            "Could not open your journal. Check your internet connection and sign in again.",
-            { cause },
-          );
+          throw new JournalOpenError(cause);
         }
         this.report(navigator.onLine ? "error" : "offline");
       }
@@ -197,7 +200,7 @@ export class FirebaseJournal implements SessionAccount {
       });
       this.revision = next!.revision;
       this.record = record;
-      this.schedule();
+      this.schedule(next!.cloudVersion ? 900 : 0);
     });
     return this.tail;
   }
@@ -253,6 +256,10 @@ export class FirebaseJournal implements SessionAccount {
       this.report(
         cause instanceof CloudJournalConflict ? "conflict" : navigator.onLine ? "error" : "offline",
       );
+      if (!this.closed && this.state === "error" && cause instanceof Error && "code" in cause &&
+          ["aborted", "deadline-exceeded", "unavailable"].includes(String(cause.code))) {
+        this.timer = window.setTimeout(() => { void this.flush(); }, 15_000);
+      }
     }
   }
 
@@ -268,34 +275,51 @@ export class FirebaseJournal implements SessionAccount {
     window.location.reload();
   }
 
-  async signOut(discardUnsaved = false) {
+  private async finishSync() {
+    await this.inFlight;
+    if (!(await this.read())?.pending) return;
+    if (navigator.onLine && this.state !== "conflict") {
+      const delay = this.nextUploadAt - Date.now();
+      if (delay > 0) await new Promise<void>((resolve) => window.setTimeout(resolve, delay));
+      await this.flush();
+    }
+    if ((await this.read())?.pending)
+      throw Error("Your journal still has changes waiting to sync.");
+  }
+
+  async signOut(leaveWithoutWaiting = false) {
     this.closed = true;
     try {
-      if (discardUnsaved) await this.tail.catch(() => {});
+      if (leaveWithoutWaiting) await this.tail.catch(() => {});
       else await this.tail;
-      await deadline(this.flush(), 4_000).catch(() => {});
-      if (!discardUnsaved && (await this.read())?.pending)
-        throw Error("Your journal is still syncing. Export a backup before leaving.");
+      if (!leaveWithoutWaiting) await deadline(this.finishSync(), 25_000);
       await this.auth.signOut();
-      const db = await database();
-      try {
-        const transaction = db.transaction("journals", "readwrite");
-        const keys = await transaction.store.getAllKeys(
-          IDBKeyRange.bound(this.key + "/preserved/", this.key + "/preserved/\uffff"),
-        );
-        await Promise.all([
-          ...[this.key, ...keys].map((key) => transaction.store.delete(key)),
-          transaction.done,
-        ]);
-      } finally {
-        db.close();
-      }
-      window.clearTimeout(this.timer);
-      window.removeEventListener("online", this.onOnline);
-      document.removeEventListener("visibilitychange", this.onVisibility);
     } catch (error) {
       this.closed = false;
       throw error;
+    }
+    window.clearTimeout(this.timer);
+    window.removeEventListener("online", this.onOnline);
+    document.removeEventListener("visibilitychange", this.onVisibility);
+    try {
+      const db = await database();
+      try {
+        const transaction = db.transaction("journals", "readwrite");
+        const saved = await transaction.store.get(this.key);
+        // A pending copy is visible only after reauthenticating as the same user.
+        if (!saved?.pending) {
+          const keys = await transaction.store.getAllKeys(
+            IDBKeyRange.bound(this.key + "/preserved/", this.key + "/preserved/\uffff"),
+          );
+          await Promise.all([this.key, ...keys].map((key) => transaction.store.delete(key)));
+        }
+        await transaction.done;
+      } finally {
+        db.close();
+      }
+    } catch {
+      // Authentication is already closed. A failed cache cleanup must not
+      // make it look like the user is still signed in.
     }
   }
 }

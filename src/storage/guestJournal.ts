@@ -34,7 +34,7 @@ async function inGuestDatabase<T>(
   }
 }
 
-function legacyGuest() {
+function legacyGuest(activate: boolean) {
   let session: string | null;
   let journal: string | null;
   try {
@@ -43,8 +43,10 @@ function legacyGuest() {
   } catch {
     return;
   }
-  if (!session || JSON.parse(session)?.method !== "guest") return;
-  return { record: journal ? validateJournal(readJournalJson(journal)) : undefined };
+  let active = false;
+  try { active = !!session && JSON.parse(session)?.method === "guest"; } catch {}
+  if (!active && !(activate && journal)) return;
+  return { active, raw: journal };
 }
 
 class GuestJournal implements SessionAccount {
@@ -109,15 +111,17 @@ class GuestJournal implements SessionAccount {
 }
 
 async function openGuest(activate: boolean) {
-  const legacy = legacyGuest();
+  const legacy = legacyGuest(activate);
   const result = await inGuestDatabase(async (transaction) => {
     const access = transaction.objectStore("access");
     const session = await access.get("guest");
-    if (!session?.active && !activate && !legacy) return null;
+    if (!session?.active && !activate && !legacy?.active) return null;
 
     const journals = transaction.objectStore("journals");
     const saved = await journals.get("guest");
-    const imported = saved ? undefined : legacy?.record;
+    const imported = !saved && legacy?.raw
+      ? validateJournal(readJournalJson(legacy.raw))
+      : undefined;
     const journal = imported ? { revision: 1, record: imported } : saved;
     if (imported && journal) await journals.put(journal, "guest");
     const generation = session?.active
@@ -129,8 +133,8 @@ async function openGuest(activate: boolean) {
 
   // Remove the old session only after the durable transaction has committed.
   if (result && legacy) {
-    sessionStorage.removeItem(tabSessionKey);
-    if (result.imported || !legacy.record)
+    if (legacy.active) sessionStorage.removeItem(tabSessionKey);
+    if (result.imported || !legacy.raw)
       sessionStorage.removeItem(legacyJournalKey);
   }
   return result?.account ?? null;

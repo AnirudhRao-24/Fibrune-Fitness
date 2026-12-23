@@ -188,15 +188,6 @@ export function estimated(s: SetLog) {
     ? s.kg * (s.reps === 1 ? 1 : 1 + s.reps / 30)
     : 0;
 }
-export function progress(prior: SetLog[]) {
-  if (!prior.length) return "";
-  const best = prior.reduce((a, b) => (a.kg > b.kg ? a : b));
-  if (prior.some((s) => s.rpe > 8))
-    return "Repeat the last session and compare effort.";
-  return best.reps >= 12 && best.kg > 0
-    ? "If form is steady, try the smallest load increase."
-    : "If form is steady, try one more rep at the same load.";
-}
 function csvRecords(source: string) {
   const header = source.split(/\r?\n/, 1)[0].replace(/"(?:""|[^"])*"/g, "");
   const delimiter = header.includes("\t")

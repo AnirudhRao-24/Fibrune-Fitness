@@ -1,6 +1,7 @@
 import { Dropdown } from "../../components/Dropdown";
 import {
   ArrowRight,
+  Bell,
   CalendarDays,
   Check,
   Database,
@@ -39,6 +40,7 @@ export function ProfilePage({
   initialSection,
   account,
   logout,
+  notifications,
   backup,
   commit,
   gear,
@@ -51,6 +53,7 @@ export function ProfilePage({
   initialSection: number;
   account: SessionAccount;
   logout: () => void;
+  notifications: () => void;
   backup: () => void;
   commit: (p: Profile) => void;
   gear: string[];
@@ -145,6 +148,9 @@ export function ProfilePage({
           </span>
         </div>
         <div className="profileActions">
+          <button type="button" onClick={notifications}>
+            <Bell /> Notifications
+          </button>
           <button type="button" onClick={backup}>
             <Database /> Backup & export
           </button>
@@ -323,7 +329,7 @@ export function ProfilePage({
             <h2>Account & data</h2>
             <p>
               {account.guest
-                ? "Choose Continue as guest to reopen this journal after logging out."
+                ? "Choose Continue as guest to reopen this journal after logging out. Export a backup before uninstalling."
                 : "Manage your Fibrune profile and journal."}
             </p>
             {account.sync && <CloudSync sync={account.sync} />}

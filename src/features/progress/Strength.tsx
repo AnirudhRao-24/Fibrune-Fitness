@@ -3,12 +3,14 @@ import { useState } from "react";
 import { type PanelProps as Props } from "../../app/panelTypes";
 import { Bar, Line } from "../../components/charts";
 import { type SetLog } from "../../domain/engine";
-import { estimated, progress } from "../../domain/planning";
+import { estimated } from "../../domain/planning";
+import { setLimits } from "../../domain/workoutSets";
 import { formatMeasurement, print, round, weightFactor, weightUnit } from "../../shared/format";
+import { SetRecommendation } from "../training/SetEntry";
 
 export function Strength({ d, lib, open }: Props) {
   const [name, set] = useState(""),
-    [side, which] = useState("Both");
+    [side, which] = useState<NonNullable<SetLog["side"]>>("Both");
   const list = [
     ...new Set(d.log.flatMap((w) => w.sets.map((s) => s.name))),
   ].sort();
@@ -44,17 +46,18 @@ export function Strength({ d, lib, open }: Props) {
     max: Math.max(...w.sets.map(estimated)) * factor,
     reps: Math.max(...w.sets.map((s) => s.reps)),
   }));
-  const weighted = ex?.pattern !== "cardio" && series.some((x) => x.top > 0),
+  const quantity = setLimits(ex).quantity;
+  const weighted = quantity !== "Minutes" && series.some((x) => x.top > 0),
     canEstimate =
       weighted &&
-      ex?.pattern !== "cardio" &&
+      quantity === "Reps" &&
       ex?.equipment !== "bodyweight" &&
       series.some((x) => x.max > 0);
   const recent = series.filter((x) => !canEstimate || x.max > 0).slice(-12);
   const vals = recent.map((x) =>
     canEstimate ? x.max : weighted ? x.top : x.reps,
   );
-  const u = weighted ? unit : ex?.pattern === "cardio" ? " min" : " reps";
+  const u = weighted ? unit : quantity === "Minutes" ? " min" : " " + quantity.toLowerCase();
   return (
     <>
       <Dropdown
@@ -71,7 +74,7 @@ export function Strength({ d, lib, open }: Props) {
       </Dropdown>
       {split && (
         <div className="sRow">
-          {["Both", "Left", "Right"].map((k) => {
+          {(["Both", "Left", "Right"] as const).map((k) => {
             const items = sets.filter((s) => (s.side || "Both") === k);
             return (
               items.length > 0 && (
@@ -109,10 +112,10 @@ export function Strength({ d, lib, open }: Props) {
                   <b>{k}</b>
                   <Bar value={(best * 100) / max} blue={k === "Right"} />
                   <b>
-                    {round(best)}
+                  {round(best)}
                     {sets.some((x) => x.side && x.side !== "Both" && x.kg > 0)
                       ? unit
-                      : " reps"}
+                    : quantity === "Minutes" ? " min" : " " + quantity.toLowerCase()}
                   </b>
                 </div>
               );
@@ -141,10 +144,10 @@ export function Strength({ d, lib, open }: Props) {
           ? " lifted. Trend uses Epley estimates for sets of 1–10 reps."
           : ""}
       </p>
-      {ex?.pattern !== "cardio" && (
+      {ex && (
         <>
           <h3>Next session</h3>
-          <p>{progress(filtered.at(-1)!.sets)}</p>
+          <SetRecommendation exercise={ex} profile={d.p} log={d.log} side={selected} />
         </>
       )}
       {series

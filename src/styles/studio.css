@@ -183,7 +183,7 @@ header.studioRail {
   border-radius: 14px;
   background: #172017;
 }
-.studioShell .studioOverlay {
+.studioShell .studioOverlay, .releaseOverlay.studioOverlay {
   width: 100%;
   height: 100%;
   max-width: none;
@@ -194,7 +194,7 @@ header.studioRail {
   color: inherit;
   overflow: hidden;
 }
-.studioShell .studioOverlay:not([open]) { display: none; }
+.studioShell .studioOverlay:not([open]), .releaseOverlay.studioOverlay:not([open]) { display: none; }
 .studioOverlay::backdrop { background: transparent; }
 .studioOverlay .studioSheet {
   background: #1a241b;
@@ -225,6 +225,33 @@ body:has(.studioOverlay[open]) { overflow: hidden; }
   border-radius: 8px;
 }
 .studioOverlay .exerciseAdd:hover { background: #3d5432; color: #f3ffd4; }
+.releaseOverlay .studioSheet { max-width: 460px; }
+.releaseOverlay a.releaseDownload {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 8px;
+  background: var(--lime);
+  color: #182016;
+  text-decoration: none;
+  font-weight: 650;
+}
+.releaseOverlay a.releaseDownload:hover, .releaseOverlay a.releaseDownload:focus-visible { background: #eaffb5; color: #182016; }
+.reminderSettings { display: grid; gap: 13px; }
+.reminderSettings > button { justify-self: start; }
+.reminderChoice { display: flex; align-items: center; gap: 9px; min-height: 36px; }
+.reminderChoice input { width: 18px; height: 18px; accent-color: var(--lime); }
+.reminderOption {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--rule);
+}
+.reminderOption > small, .reminderMessage { grid-column: 1 / -1; }
+.reminderOption input[type="time"] { width: auto; min-width: 0; }
 
 /* The dashboard */
 .workspace .homeBoard {
@@ -601,6 +628,26 @@ body:has(.studioOverlay[open]) { overflow: hidden; }
 }
 .setupPage .setupCard { background: #1a241b; border-color: #3d4e3e; }
 
+.setRecommendation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-block: 8px;
+  padding: 10px 12px;
+  border: 1px solid #3a4b34;
+  border-radius: 9px;
+  background: #202a1e;
+}
+.setRecommendation > div { flex: 1 1 225px; min-width: 0; }
+.setRecommendation strong, .setRecommendation small { display: block; }
+.setRecommendation strong { color: var(--lime); font-size: 13px; }
+.setRecommendation small { margin-top: 3px; color: #c2cebb; line-height: 1.4; }
+.setRecommendation button { min-height: 38px; padding-inline: 10px; }
+.setFeedback { display: block; color: #ffb4a6; margin: 4px 0 10px; }
+:is(.fields, .gymUI) input[aria-invalid="true"] { border-color: #ee9a86; }
+
 @media (max-width: 1080px) {
   .workspace .homeBoard > .trainingHero { grid-column: span 7; }
   .workspace .homeBoard > .week { grid-column: span 5; }
@@ -672,7 +719,7 @@ body:has(.studioOverlay[open]) { overflow: hidden; }
   .touchHint { display: inline; }
 }
 @media (max-width: 560px) {
-  .studioShell .studioOverlay { place-items: end center; }
+  .studioShell .studioOverlay, .releaseOverlay.studioOverlay { place-items: end center; }
   .studioOverlay .studioSheet { width: 100%; border-radius: 15px; }
   .pageMasthead .row button:not(.primary) { display: none; }
   .pageMasthead > button, .pageMasthead .row > button { max-width: 135px; padding-inline: 9px; }

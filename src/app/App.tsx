@@ -23,6 +23,7 @@ import { useWorkspace } from "./useWorkspace";
 
 import logo from "../../assets/branding/icon-192.png";
 import { ProfilePage } from "../features/profile/ProfilePage";
+import { ReleaseUpdate } from "../features/profile/ReleaseUpdate";
 import type { SessionAccount } from "../storage/session";
 import { Shelf } from "./ToolPanels";
 
@@ -45,7 +46,6 @@ export function App({
     modal,
     open,
     notice,
-    logout,
     save,
     p,
     log,
@@ -182,7 +182,8 @@ export function App({
             gear={gear}
             goals={goals}
             backup={() => open("Backup & export")}
-            logout={logout}
+            logout={() => open("Log out")}
+            notifications={() => open("Notifications")}
             commit={(next) => save({ p: next }, "Profile saved")}
           />
         )}
@@ -220,6 +221,7 @@ export function App({
         </div>
       )}
       {modal && <Dialogs {...workspace} />}
+      <ReleaseUpdate enabled={!d.live && !modal} />
     </div>
   );
 }

@@ -20,7 +20,7 @@ export function applyBrowserPolicy(html, mode) {
     "font-src 'self' data:",
     "media-src blob:",
     "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com " +
-      "https://firestore.googleapis.com" + (authOrigin ? " " + authOrigin : ""),
+      "https://firestore.googleapis.com https://api.github.com" + (authOrigin ? " " + authOrigin : ""),
     "frame-src " + (authOrigin ?? "'none'"),
     "manifest-src 'self'",
     "worker-src 'self'",

@@ -1,9 +1,9 @@
 import { useState } from "react";
 import type { Data } from "../../app/data";
-import { num } from "../../components/fields";
 import type { Exercise, SetLog, Workout } from "../../domain/engine";
 import { day, logTime } from "../../domain/tracking";
-import { weightFactor, weightUnit } from "../../shared/format";
+import { setIssue } from "../../domain/workoutSets";
+import { SetFeedback, SetInputs } from "./SetEntry";
 import { SidePicker } from "./SidePicker";
 
 type Props = {
@@ -15,21 +15,6 @@ type Props = {
   close: () => void;
   save: (patch: Partial<Data>, message: string) => Promise<boolean>;
 };
-
-export function validSets(sets: SetLog[]) {
-  return (
-    sets.length > 0 &&
-    sets.every(
-      (set) =>
-        [set.kg, set.reps, set.rpe].every(Number.isFinite) &&
-        set.kg >= 0 &&
-        set.reps >= 1 &&
-        set.reps <= 1000 &&
-        set.rpe >= 1 &&
-        set.rpe <= 10,
-    )
-  );
-}
 
 export function WorkoutCorrection({
   workout,
@@ -44,15 +29,23 @@ export function WorkoutCorrection({
   const [date, chooseDate] = useState(day(workout.at));
   const [message, report] = useState("");
   const [pending, wait] = useState(false);
-  const factor = weightFactor(units);
   return (
     <form
+      noValidate
       onSubmit={async (event) => {
         event.preventDefault();
         const at = logTime(date, workout.at);
-        if (at === undefined || !validSets(sets)) {
-          report("Check the date, reps, load and effort before saving.");
+        if (at === undefined) {
+          report("Choose a valid workout date.");
           return;
+        }
+        for (const set of sets) {
+          if (workout.sets.includes(set)) continue;
+          const issue = setIssue(set, library.find((exercise) => exercise.name === set.name), units);
+          if (issue) {
+            report(`${set.name} · ${issue}`);
+            return;
+          }
         }
         wait(true);
         const updated = { ...workout, at, sets };
@@ -91,37 +84,16 @@ export function WorkoutCorrection({
               i === index ? { ...item, ...next } : item,
             ),
           );
-        const reps =
-          library.find((exercise) => exercise.name === set.name)?.pattern ===
-          "cardio"
-            ? "Minutes"
-            : "Reps";
+        const exercise = library.find((entry) => entry.name === set.name);
+        const unchanged = workout.sets.includes(set);
         return (
           <div key={index} className="setCorrection">
             <strong>{set.name}</strong>
             <SidePicker s={set} update={patch} />
             <div className="fields">
-              <label>
-                {reps}
-                {num(set.reps, (value) => patch({ reps: value }), 1, 1000)}
-              </label>
-              <label>
-                {weightUnit(units)}
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  step="any"
-                  value={Number((set.kg * factor).toFixed(2))}
-                  onChange={(event) =>
-                    patch({ kg: Number(event.target.value) / factor })
-                  }
-                />
-              </label>
-              <label>
-                RPE{num(set.rpe, (value) => patch({ rpe: value }), 1, 10)}
-              </label>
+              <SetInputs set={set} exercise={exercise} units={units} update={patch} unchanged={unchanged} />
             </div>
+            {!unchanged && <SetFeedback set={set} exercise={exercise} units={units} />}
             <div className="row">
               <button
                 type="button"

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { readBackup, readJournalJson } from "../../src/storage/journalInput.ts";
 import { spreadsheetCsv } from "../../src/shared/spreadsheetCsv.ts";
 import { parseDaily } from "../../src/domain/planning.ts";
+import { needsProfileSetup } from "../../src/storage/session.ts";
 
 function backup() {
   return {
@@ -22,6 +23,18 @@ test("restore checks nested journal fields and preserves valid measurements", ()
   assert.equal(readBackup(JSON.stringify(input)).data.entries?.[0].weight, 70.25);
   input.data.log[0].sets[0].rpe = 900;
   assert.throws(() => readBackup(JSON.stringify(input)), /invalid data/);
+});
+
+test("returning journals with training history skip an obsolete setup flag", () => {
+  const saved = readBackup(JSON.stringify(backup()));
+  saved.data.setup = true;
+  assert.equal(needsProfileSetup(undefined), true);
+  assert.equal(needsProfileSetup(saved), false);
+  saved.data.log = [];
+  saved.data.entries = [];
+  assert.equal(needsProfileSetup(saved), true);
+  saved.data.setup = false;
+  assert.equal(needsProfileSetup(saved), false);
 });
 
 test("unsafe object keys and invalid dates are rejected", () => {

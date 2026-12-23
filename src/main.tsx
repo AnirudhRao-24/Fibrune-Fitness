@@ -16,9 +16,12 @@ import { createRoot } from "react-dom/client";
 import logo from "../assets/branding/icon-192.png";
 import { clearOldLocalSession } from "./storage/vault";
 import { resumeGuest } from "./storage/guestJournal";
-import type { SessionAccount } from "./storage/session";
+import { needsProfileSetup, type SessionAccount } from "./storage/session";
+import { JournalOpenError } from "./storage/firebaseJournal";
 import { SignIn } from "./features/auth/SignIn";
 import { ProfileSetup } from "./features/profile/ProfileSetup";
+import { ReleaseUpdate } from "./features/profile/ReleaseUpdate";
+import { clearReminders } from "./features/profile/useReminders";
 import { firebaseAvailable } from "./features/auth/firebaseConfig";
 import {
   resumeFirebase,
@@ -38,7 +41,7 @@ function SignedIn({
   leave: () => void;
 }) {
   const [setup, setSetup] = useState(
-    () => !account.record || !!account.record.data.setup,
+    () => needsProfileSetup(account.record),
   );
   useEffect(() => {
     if (
@@ -68,25 +71,32 @@ function Gate() {
     undefined,
   );
   const [resumeError, setResumeError] = useState("");
+  const [journalFailed, setJournalFailed] = useState(false);
   useEffect(() => {
     let active = true;
     async function restore() {
       let error = "";
+      let retryJournal = false;
       clearOldLocalSession();
       const firebase = firebaseAvailable()
-        ? await resumeFirebase().catch(() => {
-            error = "Could not restore your sign-in. Please sign in again.";
+        ? await resumeFirebase().catch((cause) => {
+            if (cause instanceof JournalOpenError) {
+              error = cause.message;
+              retryJournal = true;
+            } else error = "Could not restore your sign-in. Please sign in again.";
             return null;
           })
         : null;
       const account =
         firebase ??
-        (await resumeGuest().catch(() => {
+        (retryJournal ? null : await resumeGuest().catch(() => {
           error = "Could not open the guest journal. Check your device storage and try again.";
           return null;
         }));
       if (active) {
         if (!account && error) setResumeError(error);
+        if (!account) clearReminders();
+        setJournalFailed(retryJournal);
         enter(account);
       }
     }
@@ -95,22 +105,29 @@ function Gate() {
       active = false;
     };
   }, []);
-  if (session === undefined) return null;
+  if (session === undefined)
+    return <main className="setupPage"><p role="status">Opening Fibrune…</p></main>;
   if (!session)
     return (
-      <SignIn
-        initialError={resumeError}
-        enter={(account) => {
-          setResumeError("");
-          enter(account);
-        }}
-      />
+      <>
+        <SignIn
+          initialError={resumeError}
+          initialJournalFailure={journalFailed}
+          enter={(account) => {
+            setResumeError("");
+            setJournalFailed(false);
+            enter(account);
+          }}
+        />
+        <ReleaseUpdate />
+      </>
     );
   return (
     <SignedIn
       key={session.provider + ":" + session.id}
       account={session}
       leave={() => {
+        clearReminders();
         window.scrollTo(0, 0);
         enter(null);
       }}
