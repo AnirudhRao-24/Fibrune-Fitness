@@ -2,6 +2,7 @@ import { useState } from "react";
 import { type Data } from "../../app/data";
 import { total, type Food, type Item } from "../../domain/engine";
 import { recipe } from "../../domain/tracking";
+import { maxNameLength } from "../../storage/journalInput";
 
 type Save = (v: Partial<Data>) => void;
 export function Recipe({
@@ -23,7 +24,8 @@ export function Recipe({
       onSubmit={(e) => {
         e.preventDefault();
         const name = String(new FormData(e.currentTarget).get("name")).trim();
-        if (!name || d.extra.some((f) => f.name === name))
+        if (!name || name.length > maxNameLength - " · whole batch".length ||
+            d.extra.some((f) => f.name === name))
           return alert("Choose a unique recipe name.");
         const result = recipe(name, items, +yieldG, +serves);
         save({
@@ -42,13 +44,14 @@ export function Recipe({
       </p>
       <label>
         Recipe name
-        <input name="name" required placeholder="e.g. Home-style dal" />
+        <input name="name" required placeholder="e.g. Home-style dal" maxLength={maxNameLength - " · whole batch".length} />
       </label>
       <div className="grid">
         <label>
           Cooked yield (g)
           <input
             min={1}
+            max={100_000}
             type="number"
             required
             value={yieldG}
@@ -61,6 +64,7 @@ export function Recipe({
             type="number"
             required
             min={1}
+            max={10_000}
             value={serves}
             onChange={(e) => count(e.target.value)}
           />

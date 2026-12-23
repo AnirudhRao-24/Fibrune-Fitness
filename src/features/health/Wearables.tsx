@@ -2,7 +2,7 @@ import { Dropdown } from "../../components/Dropdown";
 import { useState } from "react";
 import { type PanelProps as Props } from "../../app/panelTypes";
 import { Line } from "../../components/charts";
-import { parseDaily } from "../../domain/planning";
+import { maxWearableCsvBytes, parseDaily } from "../../domain/planning";
 import { type Entry } from "../../domain/tracking";
 
 export function Wearables({ d, save }: Props) {
@@ -38,6 +38,7 @@ export function Wearables({ d, save }: Props) {
           const f = e.target.files?.[0];
           if (f)
             try {
+              if (f.size > maxWearableCsvBytes) throw Error("Choose a wearable CSV smaller than 1 MB.");
               set(parseDaily(await f.text()));
             } catch (err) {
               note((err as Error).message);

@@ -8,7 +8,7 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
-import android.webkit.JavascriptInterface;
+import android.os.CancellationSignal;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -18,12 +18,29 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.CustomCredential;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.GetCredentialCancellationException;
+import androidx.credentials.exceptions.GetCredentialException;
+import androidx.webkit.JavaScriptReplyProxy;
+import androidx.webkit.WebMessageCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Collections;
 
 public final class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
@@ -31,10 +48,14 @@ public final class MainActivity extends Activity {
     private static final int PICK_FILE = 1;
     private static final int EXPORT_FILE = 2;
     private static final int CAMERA = 3;
+    private static final String APP_ORIGIN = "https://" + HOST;
+    private static final int MAX_EXPORT_CHARS = 16_000_000;
 
     private ValueCallback<Uri[]> filePicker;
     private PermissionRequest cameraRequest;
     private String exportBody;
+    private CancellationSignal googleRequest;
+    private WebView web;
 
     @Override
     public void onCreate(Bundle state) {
@@ -43,13 +64,20 @@ public final class MainActivity extends Activity {
         getWindow().setStatusBarColor(background);
         getWindow().setNavigationBarColor(background);
 
-        WebView web = new WebView(this);
+        web = new WebView(this);
         web.setBackgroundColor(background);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
-        web.addJavascriptInterface(new JournalExport(), "FibruneAndroid");
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(web, "FibruneAndroid",
+                    Collections.singleton(APP_ORIGIN), (view, message, source, mainFrame, reply) -> {
+                        if (mainFrame && isAppOrigin(source) && message.getType() == WebMessageCompat.TYPE_STRING) {
+                            handleAppMessage(message.getData(), reply);
+                        }
+                    });
+        }
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -82,8 +110,14 @@ public final class MainActivity extends Activity {
                     String asset = path.substring(WEB_ROOT.length());
                     Map<String, String> headers = new HashMap<>();
                     headers.put("X-Content-Type-Options", "nosniff");
+                    headers.put("X-Frame-Options", "DENY");
+                    headers.put("Referrer-Policy", "strict-origin-when-cross-origin");
                     headers.put("Content-Security-Policy",
-                            "script-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'");
+                            "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                            + "img-src 'self' data: blob: https://raw.githubusercontent.com; font-src 'self' data:; "
+                            + "connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com "
+                            + "https://firestore.googleapis.com; media-src blob:; manifest-src 'self'; "
+                            + "frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'");
                     return new WebResourceResponse(
                             mimeType(asset), null, 200, "OK", headers,
                             getAssets().open("web/" + asset));
@@ -164,26 +198,103 @@ public final class MainActivity extends Activity {
         }
     }
 
-    public final class JournalExport {
-        @JavascriptInterface
-        public void save(String name, String body) {
-            if (name == null || body == null || body.length() > 16000000 ||
-                    !name.matches("Fibrune-[A-Za-z0-9-]+\\.(json|csv)")) return;
-            runOnUiThread(() -> {
-                if (exportBody != null) return;
-                exportBody = body;
-                Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType(name.endsWith(".json") ? "application/json" : "text/csv");
-                intent.putExtra(Intent.EXTRA_TITLE, name);
-                try {
-                    startActivityForResult(intent, EXPORT_FILE);
-                } catch (ActivityNotFoundException ignored) {
-                    exportBody = null;
-                    message("No file manager is available.");
-                }
-            });
+    private void handleAppMessage(String body, JavaScriptReplyProxy reply) {
+        if (body == null || body.length() > MAX_EXPORT_CHARS * 2) return;
+        try {
+            JSONObject request = new JSONObject(body);
+            if ("google".equals(request.optString("action"))) {
+                String id = request.optString("requestId");
+                if (id.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))
+                    chooseGoogleAccount(id, reply);
+            } else if ("export".equals(request.optString("action"))) {
+                export(request.optString("filename"), request.optString("body"));
+            }
+        } catch (JSONException ignored) {
+            // Ignore malformed messages from the app frame.
         }
+    }
+
+    private void export(String name, String body) {
+        if (exportBody != null || body.isEmpty() || body.length() > MAX_EXPORT_CHARS ||
+                !name.matches("Fibrune-[A-Za-z0-9-]{1,100}\\.(json|csv)")) return;
+        exportBody = body;
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(name.endsWith(".json") ? "application/json" : "text/csv");
+        intent.putExtra(Intent.EXTRA_TITLE, name);
+        try {
+            startActivityForResult(intent, EXPORT_FILE);
+        } catch (ActivityNotFoundException ignored) {
+            exportBody = null;
+            message("No file manager is available.");
+        }
+    }
+
+    private void chooseGoogleAccount(String requestId, JavaScriptReplyProxy reply) {
+        if (googleRequest != null) {
+            googleResult(reply, requestId, null, "busy");
+            return;
+        }
+        if (BuildConfig.GOOGLE_WEB_CLIENT_ID.isEmpty()) {
+            googleResult(reply, requestId, null, "configuration");
+            return;
+        }
+        GetCredentialRequest request = new GetCredentialRequest.Builder()
+                .addCredentialOption(new GetSignInWithGoogleOption.Builder(BuildConfig.GOOGLE_WEB_CLIENT_ID)
+                        .setNonce(requestId)
+                        .build())
+                .build();
+        googleRequest = new CancellationSignal();
+        CredentialManager.create(this).getCredentialAsync(
+                this, request, googleRequest, this::runOnUiThread,
+                new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                    @Override
+                    public void onResult(GetCredentialResponse response) {
+                        googleRequest = null;
+                        if (!(response.getCredential() instanceof CustomCredential)) {
+                            googleResult(reply, requestId, null, "credential");
+                            return;
+                        }
+                        CustomCredential credential = (CustomCredential) response.getCredential();
+                        if (!GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) {
+                            googleResult(reply, requestId, null, "credential");
+                            return;
+                        }
+                        try {
+                            String token = GoogleIdTokenCredential.createFrom(credential.getData()).getIdToken();
+                            googleResult(reply, requestId, token, null);
+                        } catch (Exception e) {
+                            googleResult(reply, requestId, null, "credential");
+                        }
+                    }
+
+                    @Override
+                    public void onError(GetCredentialException error) {
+                        googleRequest = null;
+                        googleResult(reply, requestId, null,
+                                error instanceof GetCredentialCancellationException ? "cancelled" : "unavailable");
+                    }
+                });
+    }
+
+    private void googleResult(JavaScriptReplyProxy reply, String requestId, String token, String error) {
+        if (isDestroyed() || web == null || web.getUrl() == null || !isAppOrigin(Uri.parse(web.getUrl()))) return;
+        try {
+            JSONObject result = new JSONObject()
+                    .put("type", "fibrune.google")
+                    .put("requestId", requestId)
+                    .put("token", token)
+                    .put("error", error);
+            reply.postMessage(result.toString());
+        } catch (JSONException | IllegalStateException ignored) {
+            message("Google sign-in could not finish.");
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (googleRequest != null) googleRequest.cancel();
+        super.onDestroy();
     }
 
     @Override

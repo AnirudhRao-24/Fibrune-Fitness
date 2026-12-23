@@ -8,6 +8,10 @@ test-results/
 playwright-report/
 *.tsbuildinfo
 *.log
+android/.gradle/
+android/build/
+android/local.properties
+google-services.json
 
 # Credentials and local journals
 .env

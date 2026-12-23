@@ -22,6 +22,8 @@ import {
 } from "../../domain/engine";
 import type { SessionAccount } from "../../storage/session";
 import { ActivityLevel } from "./ActivityLevel";
+import { CloudSync } from "./CloudSync";
+import { maxNotesLength } from "../../storage/journalInput";
 import { MeasurementFields } from "./Measurements";
 import {
   formatMeasurement,
@@ -62,12 +64,7 @@ export function ProfilePage({
     [message, note] = useState("");
   const target = targets(draft);
   const changed = JSON.stringify(p) !== JSON.stringify(draft);
-  const authLabel = {
-    guest: "Guest",
-    email: "Local account",
-    google: "Google account",
-    "firebase-email": "Firebase email account",
-  }[account.provider];
+  const authLabel = account.guest ? "Guest" : "Signed in";
   const initials = p.name
     .trim()
     .split(/\s+/)
@@ -198,11 +195,6 @@ export function ProfilePage({
         })}
       </div>
       <article className="editor profileEditor">
-        {account.guest && (
-          <p className="intro">
-            Guest changes stay in this tab. Export a backup before you log out.
-          </p>
-        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -256,6 +248,7 @@ export function ProfilePage({
                 Training notes
                 <input
                   placeholder="Preferences or limitations"
+                  maxLength={maxNotesLength}
                   value={draft.notes}
                   onChange={(e) => patch({ notes: e.target.value })}
                 />
@@ -330,16 +323,13 @@ export function ProfilePage({
             <h2>Account & data</h2>
             <p>
               {account.guest
-                ? "Guest data is temporary. Export a backup before signing out."
-                : account.provider === "email"
-                  ? "Your local account and its encrypted journal live in this browser."
-                  : "Firebase handles sign-in. This journal stays in this browser."}
+                ? "Choose Continue as guest to reopen this journal after logging out."
+                : "Manage your Fibrune profile and journal."}
             </p>
-            {!account.guest && (
-              <p>
-                Use a backup to move your journal to another device or account.
-              </p>
-            )}
+            {account.sync && <CloudSync sync={account.sync} />}
+            <p>
+              Use a backup to move your journal to another device or account.
+            </p>
             <button type="button" onClick={backup}>
               <Database />
               Backup & export

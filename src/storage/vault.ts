@@ -1,10 +1,10 @@
 import type { RecordSet, SessionAccount } from "./session";
-type Method = "email" | "guest";
-type Credentials = { method: Method; id: string; secret: string };
+import { tabSessionKey } from "./session";
+import { checkedEmail, checkPassword } from "./credentials";
+import { readJournalJson, validateJournal } from "./journalInput";
+
 type Stored = { salt: string; iv: string; body: string };
-const tab = "fibrune.session.1",
-  temporary = "fibrune.temporary.1",
-  prefix = "fibrune.vault.1.";
+const prefix = "fibrune.vault.1.";
 const enc = new TextEncoder();
 function encode(bytes: Uint8Array) {
   let raw = "";
@@ -29,77 +29,52 @@ async function derive(password: string, salt: string) {
     enc.encode(password),
     "PBKDF2",
     false,
-    ["deriveBits"],
+    ["deriveKey"],
   );
-  const bits = await crypto.subtle.deriveBits(
+  return crypto.subtle.deriveKey(
     { name: "PBKDF2", hash: "SHA-256", salt: decode(salt), iterations: 600000 },
     key,
-    256,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"],
   );
-  return encode(new Uint8Array(bits));
 }
 export class Account implements SessionAccount {
+  readonly provider = "email";
+  readonly guest = false;
   record?: RecordSet;
   email = "";
   name = "";
-  private auth: Credentials;
-  private key?: CryptoKey;
   private salt = "";
   private serialized = "";
   private tail = Promise.resolve();
   private closed = false;
-  get guest() {
-    return this.auth.method === "guest";
-  }
-  get provider() {
-    return this.auth.method;
-  }
-  get id() {
-    return this.auth.id;
-  }
-  constructor(credentials: Credentials) {
-    this.auth = credentials;
-  }
+  constructor(readonly id: string, private key?: CryptoKey) {}
   async unlock(stored: Stored | null, name = "", email = "", salt = "") {
     this.email = email;
     this.name = name;
-    if (this.guest) {
-      const prior = sessionStorage.getItem(temporary);
-      if (prior) this.record = JSON.parse(prior);
-    } else {
-      this.salt = stored?.salt || salt;
-      this.key = await crypto.subtle.importKey(
-        "raw",
-        decode(this.auth.secret),
-        "AES-GCM",
-        false,
-        ["encrypt", "decrypt"],
+    this.salt = stored?.salt || salt;
+    if (stored) {
+      const plain = await crypto.subtle.decrypt(
+        {
+          name: "AES-GCM",
+          iv: decode(stored.iv),
+          additionalData: enc.encode(this.id),
+        },
+        this.key!,
+        decode(stored.body),
       );
-      if (stored) {
-        const plain = await crypto.subtle.decrypt(
-          {
-            name: "AES-GCM",
-            iv: decode(stored.iv),
-            additionalData: enc.encode(this.id),
-          },
-          this.key,
-          decode(stored.body),
-        );
-        const data = JSON.parse(new TextDecoder().decode(plain));
-        this.record = data.record;
-        this.email = data.email;
-        this.name = data.name;
-        this.serialized = JSON.stringify(stored);
-      } else await this.write();
-    }
-    sessionStorage.setItem(tab, JSON.stringify(this.auth));
+      const data = readJournalJson(new TextDecoder().decode(plain)) as {
+        email: string; name: string; record?: unknown;
+      };
+      this.record = data.record ? validateJournal(data.record) : undefined;
+      this.email = data.email;
+      this.name = data.name;
+      this.serialized = JSON.stringify(stored);
+    } else await this.write();
     return this;
   }
   private async write(record = this.record) {
-    if (this.guest) {
-      sessionStorage.setItem(temporary, JSON.stringify(record));
-      return;
-    }
     const iv = random(12);
     const plain = enc.encode(
       JSON.stringify({
@@ -146,22 +121,18 @@ export class Account implements SessionAccount {
       this.closed = false;
       throw e;
     }
-    sessionStorage.removeItem(tab);
-    sessionStorage.removeItem(temporary);
+    this.key = undefined;
+    this.record = undefined;
   }
 }
-export async function resume() {
+export function clearOldLocalSession() {
   try {
-    const s = JSON.parse(
-      sessionStorage.getItem(tab) || "null",
-    ) as Credentials | null;
-    if (!s) return null;
-    const stored = localStorage.getItem(prefix + s.id);
-    if (!stored && s.method !== "guest") return null;
-    return await new Account(s).unlock(stored ? JSON.parse(stored) : null);
+    const session = JSON.parse(sessionStorage.getItem(tabSessionKey) || "null");
+    if (session?.method === "email") sessionStorage.removeItem(tabSessionKey);
   } catch {
-    sessionStorage.removeItem(tab);
-    return null;
+    try {
+      sessionStorage.removeItem(tabSessionKey);
+    } catch {}
   }
 }
 export async function login(
@@ -170,31 +141,24 @@ export async function login(
   name?: string,
   previous?: RecordSet,
 ) {
-  email = email.trim().toLowerCase();
+  email = checkedEmail(email);
+  checkPassword(password, name !== undefined);
   const id = await hash("email:" + email);
   const stored = JSON.parse(
     localStorage.getItem(prefix + id) || "null",
   ) as Stored | null;
   const salt = stored?.salt || random(16);
-  const secret = await derive(password, salt);
   if (name !== undefined && stored)
-    throw Error("An account already exists in this browser. Log in instead.");
+    throw Error("An account already exists for this email. Log in instead.");
   if (name === undefined && !stored)
-    throw Error("Email or password not recognized in this browser.");
+    throw Error("Check your email address and password, then try again.");
   try {
-    const account = new Account({ id, method: "email", secret });
+    const account = new Account(id, await derive(password, salt));
     if (name !== undefined) account.record = previous;
     return await account.unlock(stored, name, email, salt);
   } catch (e) {
     if (e instanceof DOMException && e.name === "OperationError")
-      throw Error("Email or password not recognized in this browser.");
+      throw Error("Check your email address and password, then try again.");
     throw e;
   }
-}
-export async function guest() {
-  sessionStorage.removeItem(temporary);
-  return new Account({ method: "guest", id: "guest", secret: "" }).unlock(
-    null,
-    "Guest",
-  );
 }

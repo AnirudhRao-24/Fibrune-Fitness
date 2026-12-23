@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import packed from "../../../.generated/flat.dat?raw";
 
 import { muscles, type State } from "../../domain/engine";
-import { backMuscles, muscleLabel, type MuscleSelection } from "./regions";
+import { muscleLabel, type MuscleSelection } from "./regions";
 // Orthographic front and rear projections. Cache one visible group ID,
 // side and lighting value per pixel for lightweight redraws and picking.
 const w = 600,
@@ -77,8 +77,12 @@ export function Map2D({
   function hit(event: React.MouseEvent<HTMLCanvasElement>) {
     if (!cache) return;
     const rect = event.currentTarget.getBoundingClientRect();
-    const x = Math.floor(((event.clientX - rect.left) * w) / rect.width);
-    const y = Math.floor(((event.clientY - rect.top) * h) / rect.height);
+    const scale = Math.min(rect.width / w, rect.height / h);
+    if (!scale) return;
+    // Match the centered, proportional canvas image when the studio is taller
+    // than the map. Empty space around the figures stays outside the hit area.
+    const x = Math.floor((event.clientX - rect.left - (rect.width - w * scale) / 2) / scale);
+    const y = Math.floor((event.clientY - rect.top - (rect.height - h * scale) / 2) / scale);
     if (x < 0 || x >= w || y < 0 || y >= h) return;
     const pixel = y * w + x;
     const i = cache.id[pixel];
@@ -106,42 +110,15 @@ export function Map2D({
         : name,
     );
   }
-  const transform = useMemo(() => {
-    if (!selection) return "none";
-    const map = (cache ??= project());
-    const i = muscles.indexOf(selection.region);
-    const rear = backMuscles.has(selection.region);
-    let left = w,
-      right = 0,
-      top = h,
-      bottom = 0;
-    for (let pixel = 0; pixel < map.id.length; pixel++) {
-      if (map.id[pixel] !== i) continue;
-      const x = pixel % w,
-        y = Math.floor(pixel / w);
-      if (x >= w / 2 !== rear) continue;
-      left = Math.min(left, x);
-      right = Math.max(right, x);
-      top = Math.min(top, y);
-      bottom = Math.max(bottom, y);
-    }
-    if (left <= right) {
-      const zoom = Math.min(
-        3.4,
-        w / (right - left + 120),
-        h / (bottom - top + 110),
-      );
-      return `translate(${(0.5 - (left + right) / (2 * w)) * zoom * 100}%, ${(0.5 - (top + bottom) / (2 * h)) * zoom * 100}%) scale(${zoom})`;
-    }
-    return "none";
-  }, [selection]);
+  const selectedName = selection
+    ? muscleLabel(selection.region) + (selection.side ? " · " + selection.side : "")
+    : "";
   return (
     <div className="mapStudy">
       <canvas
         width={w}
         height={h}
         ref={ref}
-        style={onPick ? { transform } : undefined}
         role="img"
         aria-label="Front and back muscle map"
         onPointerMove={showLabel}
@@ -154,7 +131,7 @@ export function Map2D({
       />
       <div>
         <strong>
-          {pick || (onPick ? "2D body map" : "Explore muscle groups")}
+          {pick || selectedName || (onPick ? "2D body map" : "Explore muscle groups")}
         </strong>
         {(weights || (heat && !onPick)) && (
           <small>

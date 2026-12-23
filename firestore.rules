@@ -1,0 +1,85 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function ownsJournal(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function journalPath(uid, id) {
+      return /databases/$(database)/documents/users/$(uid)/fibruneJournal/$(id);
+    }
+
+    function partMatches(uid, id, header, expectedBytes) {
+      let part = getAfter(journalPath(uid, id)).data;
+      return part.version == header.version && part.data is bytes
+        && part.data.size() == expectedBytes;
+    }
+
+    function validatePart(uid, header, index, id) {
+      return index >= header.partCount || partMatches(uid, id, header,
+        index == header.partCount - 1 ? header.byteLength - index * 700000 : 700000);
+    }
+
+    function validHeader(uid) {
+      let header = request.resource.data;
+      return header.keys().hasAll(['version', 'digest', 'byteLength', 'rawLength', 'partCount', 'updatedAt'])
+        && header.keys().hasOnly(['version', 'digest', 'byteLength', 'rawLength', 'partCount', 'updatedAt'])
+        && header.version is string
+        && header.version.matches('[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
+        && header.digest is string && header.digest.matches('[0-9a-f]{64}')
+        && header.byteLength is int && header.byteLength > 0 && header.byteLength <= 5600000
+        && header.rawLength is int && header.rawLength > 0 && header.rawLength <= 48000000
+        && header.partCount is int && header.partCount > 0 && header.partCount <= 8
+        && header.byteLength <= header.partCount * 700000
+        && header.byteLength > (header.partCount - 1) * 700000
+        && header.updatedAt == request.time
+        && validatePart(uid, header, 0, 'part-0')
+        && validatePart(uid, header, 1, 'part-1')
+        && validatePart(uid, header, 2, 'part-2')
+        && validatePart(uid, header, 3, 'part-3')
+        && validatePart(uid, header, 4, 'part-4')
+        && validatePart(uid, header, 5, 'part-5')
+        && validatePart(uid, header, 6, 'part-6')
+        && validatePart(uid, header, 7, 'part-7');
+    }
+
+    match /users/{uid}/fibruneJournal/current {
+      allow get: if ownsJournal(uid);
+      allow create: if ownsJournal(uid) && validHeader(uid);
+      allow update: if ownsJournal(uid)
+        && request.resource.data.version != resource.data.version
+        && (!resource.data.keys().hasAny(['updatedAt'])
+          || request.time >= resource.data.updatedAt + duration.value(10, 's'))
+        && validHeader(uid);
+    }
+
+    match /users/{uid}/fibruneJournal/{part} {
+      function validPart() {
+        return part.matches('part-[0-7]');
+      }
+      function partIndex() {
+        return int(part.split('-')[1]);
+      }
+      function currentWrite() {
+        return getAfter(journalPath(uid, 'current')).data;
+      }
+      function matchesNewBackup() {
+        let header = currentWrite();
+        return header.updatedAt == request.time && partIndex() < header.partCount
+          && header.version == request.resource.data.version;
+      }
+      function outsideNewBackup() {
+        let header = currentWrite();
+        return header.updatedAt == request.time && partIndex() >= header.partCount;
+      }
+      allow get: if ownsJournal(uid) && validPart();
+      allow delete: if ownsJournal(uid) && validPart() && outsideNewBackup();
+      allow create, update: if ownsJournal(uid) && validPart()
+        && request.resource.data.keys().hasOnly(['data', 'version'])
+        && request.resource.data.data is bytes
+        && request.resource.data.data.size() > 0
+        && request.resource.data.data.size() <= 700000
+        && matchesNewBackup();
+    }
+  }
+}

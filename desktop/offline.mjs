@@ -35,7 +35,11 @@ const routes = new Map([
     ["text/javascript", read("sw.js").toString().replace("BUILD_ID", version)],
   ],
 ]);
-createServer((req, res) => {
+const server = createServer({ headersTimeout: 10_000, requestTimeout: 15_000 }, (req, res) => {
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    res.writeHead(405, { Allow: "GET, HEAD" });
+    return res.end();
+  }
   const asset = routes.get(req.url);
   if (!asset || req.headers.host !== "127.0.0.1:4178") {
     res.writeHead(404);
@@ -45,8 +49,13 @@ createServer((req, res) => {
     "Content-Type": asset[0],
     "Cache-Control": "no-cache",
     "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(self), microphone=(), geolocation=(), payment=(), usb=()",
   });
-  res.end(asset[1]);
-}).listen(4178, "127.0.0.1", () =>
+  res.end(req.method === "HEAD" ? undefined : asset[1]);
+});
+server.maxConnections = 32;
+server.listen(4178, "127.0.0.1", () =>
   console.log("Fibrune available at http://127.0.0.1:4178/"),
 );

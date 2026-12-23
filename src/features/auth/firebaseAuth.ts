@@ -2,18 +2,23 @@ import { initializeApp } from "firebase/app";
 import {
   browserPopupRedirectResolver,
   browserSessionPersistence,
+  indexedDBLocalPersistence,
   connectAuthEmulator,
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
   initializeAuth,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
+  signInWithCredential,
   signInWithPopup,
   updateProfile,
   type Auth,
   type User,
 } from "firebase/auth";
 import { FirebaseJournal } from "../../storage/firebaseJournal";
+import { checkedEmail, checkPassword } from "../../storage/credentials";
+import { isAndroidApp } from "../../shared/androidBridge";
+import { nativeGoogleToken } from "./androidGoogle";
 import {
   firebaseAvailable,
   firebaseEmulatorUrl,
@@ -23,12 +28,12 @@ import {
 let service: Auth | undefined;
 function auth() {
   if (!firebaseAvailable())
-    throw Error("Firebase sign-in is unavailable here.");
+    throw Error("Sign-in is unavailable here.");
   if (!service) {
     const app = initializeApp(firebaseOptions, "Fibrune");
     service = initializeAuth(app, {
-      persistence: browserSessionPersistence,
-      popupRedirectResolver: browserPopupRedirectResolver,
+      persistence: [indexedDBLocalPersistence, browserSessionPersistence],
+      popupRedirectResolver: isAndroidApp() ? undefined : browserPopupRedirectResolver,
     });
     const emulator = firebaseEmulatorUrl();
     if (emulator)
@@ -42,10 +47,7 @@ async function openJournal(service: Auth, user: User) {
     return await new FirebaseJournal(service, user).load();
   } catch (cause) {
     await service.signOut().catch(() => {});
-    throw new Error(
-      "This browser could not open your local journal. Check whether site storage is available.",
-      { cause },
-    );
+    throw cause;
   }
 }
 
@@ -64,6 +66,11 @@ export function watchFirebaseSession(uid: string, leave: () => void) {
 
 export async function loginWithGoogle() {
   const service = auth();
+  if (isAndroidApp()) {
+    const token = await nativeGoogleToken();
+    const { user } = await signInWithCredential(service, GoogleAuthProvider.credential(token));
+    return openJournal(service, user);
+  }
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
   const { user } = await signInWithPopup(service, provider);
@@ -75,14 +82,16 @@ export async function firebaseEmailLogin(
   password: string,
   name?: string,
 ) {
+  email = checkedEmail(email);
+  checkPassword(password, name !== undefined);
   const service = auth();
   const { user } = name
-    ? await createUserWithEmailAndPassword(service, email.trim(), password)
-    : await signInWithEmailAndPassword(service, email.trim(), password);
+    ? await createUserWithEmailAndPassword(service, email, password)
+    : await signInWithEmailAndPassword(service, email, password);
   if (name) await updateProfile(user, { displayName: name }).catch(() => {});
   return openJournal(service, user);
 }
 
 export async function resetFirebasePassword(email: string) {
-  await sendPasswordResetEmail(auth(), email.trim());
+  await sendPasswordResetEmail(auth(), checkedEmail(email));
 }

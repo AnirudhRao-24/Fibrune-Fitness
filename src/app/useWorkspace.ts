@@ -83,20 +83,15 @@ export function useWorkspace({
     return () => clearTimeout(id);
   }, [d.live, d.restEnd]);
   async function logout() {
-    if (
-      account.guest &&
-      !confirm(
-        "Log out and clear guest data? Export a backup first if you want to keep it.",
-      )
-    )
-      return;
     try {
       await account.signOut();
       leave();
     } catch {
       if (
         confirm(
-          "Some changes could not be saved. Log out without those changes?",
+          account.sync
+            ? "Log out and discard changes that haven’t synced? Cancel to export a backup first."
+            : "Some changes could not be saved. Log out without those changes?",
         )
       ) {
         try {

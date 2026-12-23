@@ -1,8 +1,11 @@
-import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, Eye, EyeOff, UserRound } from "lucide-react";
+import { useRef, useState } from "react";
 import logo from "../../../assets/branding/icon-192.png";
 import { Sculpture } from "../../components/Sculpture";
-import { guest, login } from "../../storage/vault";
+import { startGuest } from "../../storage/guestJournal";
+import { login } from "../../storage/vault";
+import { maxPasswordLength, minNewPasswordLength } from "../../storage/credentials";
+import { readJournalJson, validateJournal } from "../../storage/journalInput";
 import type { SessionAccount } from "../../storage/session";
 import {
   firebaseEmailLogin,
@@ -16,6 +19,8 @@ import {
 } from "./firebaseConfig";
 import { GoogleIcon } from "./GoogleIcon";
 
+const latestAttempt = { password: 0, reset: 0 };
+
 function signInMessage(cause: unknown) {
   const code =
     cause instanceof Error && "code" in cause ? cause.code : undefined;
@@ -26,14 +31,14 @@ function signInMessage(cause: unknown) {
     case "auth/popup-blocked":
       return "Allow pop-ups for Fibrune or open this page in a browser tab and try again.";
     case "auth/unauthorized-domain":
-      return "This address needs to be added to Firebase Authentication’s authorized domains.";
+      return "Sign-in is unavailable at this address.";
     case "auth/network-request-failed":
-      return "Could not reach Firebase. Check your connection and try again.";
+      return "Check your internet connection and try again.";
     case "auth/operation-not-allowed":
-      return "This sign-in method needs to be enabled in Firebase Authentication.";
     case "auth/configuration-not-found":
-      return "Open Authentication in the Firebase Console and finish setting up the Google provider.";
+      return "This sign-in method is unavailable right now.";
     case "auth/email-already-in-use":
+      return "Could not create an account. Try signing in or resetting your password.";
     case "auth/account-exists-with-different-credential":
       return "Try the sign-in method you used to create this account.";
     case "auth/invalid-credential":
@@ -45,11 +50,11 @@ function signInMessage(cause: unknown) {
     case "auth/too-many-requests":
       return "Please wait a moment before trying to sign in again.";
     default:
-      return typeof code === "string" && code.startsWith("auth/")
-        ? "Firebase sign-in could not finish. Check your project settings and try again."
+      return typeof code === "string"
+        ? "We couldn’t sign you in. Please try again."
         : cause instanceof Error
           ? cause.message
-          : "Sign-in failed. Check your browser storage and try again.";
+          : "We couldn’t sign you in. Please try again.";
   }
 }
 
@@ -67,6 +72,8 @@ export function SignIn({
     [busy, wait] = useState(false),
     [error, note] = useState(initialError),
     [status, announce] = useState("");
+  const running = useRef(false);
+  const portrait = useRef<HTMLDivElement>(null);
   const legacy =
     !cloud &&
     !!localStorage.getItem("myotwin") &&
@@ -77,23 +84,39 @@ export function SignIn({
     announce("");
     reveal(false);
   }
-  async function run(fn: () => Promise<SessionAccount>) {
+  function begin(action?: keyof typeof latestAttempt) {
+    if (running.current) return false;
+    if (action) {
+      const delay = action === "reset" ? 30_000 : 1_500;
+      if (Date.now() - latestAttempt[action] < delay) {
+        note("Wait a moment before trying again.");
+        return false;
+      }
+      latestAttempt[action] = Date.now();
+    }
+    running.current = true;
     wait(true);
     note("");
     announce("");
+    return true;
+  }
+  function end() {
+    running.current = false;
+    wait(false);
+  }
+  async function run(fn: () => Promise<SessionAccount>, action?: "password") {
+    if (!begin(action)) return;
     try {
       enter(await fn());
     } catch (e) {
       note(signInMessage(e));
-      wait(false);
+      end();
     }
   }
   async function reset(form: HTMLFormElement | null) {
     const email = form?.elements.namedItem("email");
     if (!(email instanceof HTMLInputElement) || !email.reportValidity()) return;
-    note("");
-    announce("");
-    wait(true);
+    if (!begin("reset")) return;
     try {
       await resetFirebasePassword(email.value);
       announce(
@@ -110,23 +133,22 @@ export function SignIn({
         );
       else note(signInMessage(error));
     } finally {
-      wait(false);
+      end();
     }
   }
   return (
-    <div className="entry">
-      <div className="poster">
+    <div className="entry studioEntry">
+      <Sculpture anchor={portrait} scene="entry" />
+      <div className="poster" ref={portrait}>
         <div className="wordmark">
           <img src={logo} alt="" />
           Fibrune
         </div>
-        <Sculpture />
         <div className="posterText">
-          <small>FIBRUNE / TRAINING JOURNAL</small>
           <h1>
-            Your training.
+            Your body,
             <br />
-            <em>In motion.</em>
+            <em>in focus.</em>
           </h1>
           <p>Track your workouts, nutrition and recovery in one place.</p>
         </div>
@@ -140,10 +162,8 @@ export function SignIn({
           <h2>{signup ? "Create your account" : "Welcome back"}</h2>
           <p>
             {signup
-              ? cloud
-                ? "Create a Firebase account to sign in with email."
-                : "Save your workouts and recovery history in this browser."
-              : "Log in to your Fibrune profile on this device."}
+              ? "Create an account to start your training journal."
+              : "Sign in to open your training journal."}
           </p>
           <button
             type="button"
@@ -160,9 +180,10 @@ export function SignIn({
             <GoogleIcon />
             Continue with Google
           </button>
-          <div className="divider">
-            {cloud ? "or use email" : "or use a local account"}
-          </div>
+          <button disabled={busy} className="guest" onClick={() => run(startGuest)}>
+            <UserRound /> Continue as guest
+          </button>
+          <div className="divider">or use email</div>
           {error && <div role="alert">{error}</div>}
           {status && <p role="status">{status}</p>}
           <form
@@ -177,43 +198,24 @@ export function SignIn({
               if (signup && password !== f.get("confirm"))
                 return note("The passwords don’t match.");
               if (cloud) {
-                void run(() =>
-                  firebaseEmailLogin(
+                void run(
+                  () => firebaseEmailLogin(
                     email,
                     password,
                     signup ? name : undefined,
                   ),
+                  "password",
                 );
                 return;
               }
               run(async () => {
                 let previous;
                 if (signup && f.get("import")) {
-                  const data = JSON.parse(
-                    localStorage.getItem("myotwin") || "null",
-                  );
-                  const draft = JSON.parse(
-                    localStorage.getItem("fibrune-sets") || "[]",
-                  );
-                  if (
-                    !data?.p?.name ||
-                    !Array.isArray(data.log) ||
-                    !Array.isArray(data.meals) ||
-                    !Array.isArray(draft)
-                  )
-                    throw Error(
-                      "Previous records could not be read. Uncheck the copy option to start fresh.",
-                    );
-                  previous = {
-                    data: {
-                      ...data,
-                      live: data.live || 0,
-                      restEnd: data.restEnd || 0,
-
-                      p: { ...data.p, name },
-                    },
-                    draft,
-                  };
+                  previous = validateJournal({
+                    data: readJournalJson(localStorage.getItem("myotwin") || "null"),
+                    draft: readJournalJson(localStorage.getItem("fibrune-sets") || "[]"),
+                  });
+                  previous.data.p.name = name;
                 }
                 const account = await login(
                   email,
@@ -221,9 +223,13 @@ export function SignIn({
                   signup ? name : undefined,
                   previous,
                 );
-                if (previous) localStorage.setItem("fibrune.imported", "1");
+                if (previous) {
+                  localStorage.removeItem("myotwin");
+                  localStorage.removeItem("fibrune-sets");
+                  localStorage.setItem("fibrune.imported", "1");
+                }
                 return account;
-              });
+              }, "password");
             }}
           >
             {signup && (
@@ -255,11 +261,11 @@ export function SignIn({
                 <input
                   type={show ? "text" : "password"}
                   name="password"
-                  minLength={signup ? 10 : 1}
-                  maxLength={256}
+                  minLength={signup ? minNewPasswordLength : 1}
+                  maxLength={maxPasswordLength}
                   autoComplete={signup ? "new-password" : "current-password"}
                   placeholder={
-                    signup ? "At least 10 characters" : "Enter your password"
+                    signup ? "At least 12 characters" : "Enter your password"
                   }
                   required
                 />
@@ -279,6 +285,7 @@ export function SignIn({
                 <input
                   type={show ? "text" : "password"}
                   name="confirm"
+                  maxLength={maxPasswordLength}
                   autoComplete="new-password"
                   placeholder="Repeat your password"
                   required
@@ -288,14 +295,12 @@ export function SignIn({
             {signup && legacy && (
               <label className="old">
                 <input type="checkbox" name="import" />
-                Copy my previous Fibrune records into this account. The original
-                unencrypted browser copy will remain.
+                Move my previous records into this journal and remove the old copy.
               </label>
             )}
             {signup && !cloud && (
               <small>
-                Use a unique password. There’s no email verification or password
-                reset for local accounts.
+                Keep your password somewhere safe. Password reset is unavailable here.
               </small>
             )}
             {cloud && !signup && (
@@ -332,20 +337,9 @@ export function SignIn({
                 announce("");
               }}
             >
-              {cloud
-                ? "Use an existing local account"
-                : "Use Firebase email sign-in"}
+              {cloud ? "Use an earlier sign-in" : "Back to email sign-in"}
             </button>
           )}
-          <div className="divider">or</div>
-          <button disabled={busy} className="guest" onClick={() => run(guest)}>
-            <UserRound />
-            Continue as guest
-          </button>
-          <small className="privacy">
-            <LockKeyhole />
-            Guest data clears on logout or when this tab closes.
-          </small>
         </div>
       </div>
     </div>

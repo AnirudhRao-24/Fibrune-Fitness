@@ -1,6 +1,6 @@
 import {
   CalendarDays,
-  ChevronDown,
+  ArrowUpRight,
   Database,
   Dumbbell,
   LayoutDashboard,
@@ -28,6 +28,7 @@ import { Shelf } from "./ToolPanels";
 
 const nav = ["Body", "Train", "Nutrition", "Today", "Progress", "Profile"],
   icons = [ScanLine, Dumbbell, Utensils, LayoutDashboard, Trend, UserRound];
+const pageTitles = ["Body studio", "Training", "Nutrition", "Today", "Progress", "Profile"];
 export function App({
   account,
   leave,
@@ -41,9 +42,6 @@ export function App({
     d,
     time,
     tab,
-    heat,
-    setHeat,
-    focus,
     modal,
     open,
     notice,
@@ -62,13 +60,12 @@ export function App({
     setUndo,
   } = workspace;
   return (
-    <>
-      <header>
+    <div className="studioShell">
+      <header className="studioRail">
         <div className="wrap top">
-          <strong>
-            <img alt="" src={logo} />
-            Fibrune
-          </strong>{" "}
+          <button className="studioBrand" onClick={() => navigate(3)} aria-label="Fibrune home">
+            <img alt="" src={logo} /><span>Fibrune</span>
+          </button>
           <button
             className="quickLaunch"
             aria-label="Quick actions"
@@ -78,7 +75,7 @@ export function App({
             <span>Quick actions</span>
             <kbd>Ctrl K</kbd>
           </button>
-          <nav>
+          <nav aria-label="Main navigation">
             {[3, 0, 1, 2, 4, 5].map((i) => {
               const n = nav[i];
               const Icon = icons[i];
@@ -88,10 +85,11 @@ export function App({
                   title={n}
                   className={tab === i ? "active" : ""}
                   aria-label={n}
+                  aria-current={tab === i ? "page" : undefined}
                   onClick={() => navigate(i)}
                 >
                   <Icon />
-                  {n}
+                  <span>{n}</span>
                 </button>
               );
             })}
@@ -107,13 +105,19 @@ export function App({
                 .join("")
                 .slice(0, 2)}
             </b>
-            <span>{account.guest ? "Guest" : p.name.split(" ")[0]}</span>
-            <ChevronDown />
+            <span>{account.guest ? "Guest journal" : p.name}</span>
+            <ArrowUpRight />
           </button>
         </div>
       </header>
-      <main className={tab === 0 ? "wrap home" : "wrap"}>
-        <div className="heading">
+      <div className="mobileMasthead">
+        <button className="studioBrand" onClick={() => navigate(3)} aria-label="Fibrune home">
+          <img alt="" src={logo} /><span>Fibrune</span>
+        </button>
+        <button className="mobileSearch" aria-label="Quick actions" onClick={() => open("Quick actions")}><Search /></button>
+      </div>
+      <main className="wrap workspace" data-page={nav[tab].toLowerCase()}>
+        <div className="heading pageMasthead">
           <div>
             <small>
               <CalendarDays />
@@ -123,19 +127,10 @@ export function App({
                 day: "numeric",
               })}
             </small>
-            <h1>{tab === 3 ? "Today" : nav[tab]}</h1>
+            <h1>{pageTitles[tab]}</h1>
           </div>
           {tab === 0 ? (
-            focus ? null : (
-              <label className="heatToggle">
-                <input
-                  type="checkbox"
-                  checked={heat}
-                  onChange={(e) => setHeat(e.target.checked)}
-                />
-                Color by recovery
-              </label>
-            )
+            null
           ) : tab === 1 ? (
             <button
               className="primary"
@@ -173,7 +168,7 @@ export function App({
           </div>
         )}
 
-        {tab !== 5 && <Shelf tab={tab} open={open} d={d} />}
+        {tab !== 3 && tab !== 5 && <Shelf tab={tab} open={open} d={d} />}
         {tab === 5 && (
           <ProfilePage
             p={p}
@@ -225,6 +220,6 @@ export function App({
         </div>
       )}
       {modal && <Dialogs {...workspace} />}
-    </>
+    </div>
   );
 }

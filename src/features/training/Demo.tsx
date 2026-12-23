@@ -4,7 +4,9 @@ import demos from "../../../assets/data/demos.json";
 import { type Exercise } from "../../domain/engine";
 
 export function Demo({ ex }: { ex: Exercise }) {
-  const images = (demos as Record<string, string[]>)[ex.name];
+  const images = Object.hasOwn(demos, ex.name)
+    ? (demos as Record<string, string[]>)[ex.name]
+    : undefined;
   const [show, set] = useState(false),
     [fail, error] = useState(false);
   return (
@@ -14,7 +16,7 @@ export function Demo({ ex }: { ex: Exercise }) {
           <Photo /> Show demonstration · online
         </button>
       )}
-      {show && !fail && (
+      {show && !fail && images && (
         <div className="frames">
           {images.map((path, i) => (
             <figure key={path}>

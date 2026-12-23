@@ -361,9 +361,6 @@ summary {
   .entry .poster .posterText {
     display: none;
   }
-  .entry .poster canvas {
-    max-height: 130svh;
-  }
   .home .viewer {
     height: max(320px, 80svh);
   }

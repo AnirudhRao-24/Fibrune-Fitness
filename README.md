@@ -12,7 +12,7 @@ Fibrune is a local-first fitness journal. Explore muscles in 2D and 3D, plan and
 | iPhone and iPad | Open [Fibrune](https://anirudhrao-24.github.io/Fibrune-Fitness/) in Safari. Tap **Share → Add to Home Screen**, enable **Open as Web App** if offered, then tap **Add**. |
 | Windows | Download and extract the desktop ZIP from Releases. Open `Fibrune.html` in your browser, or run `Open-Fibrune.cmd` with Node.js installed. |
 
-The APK comes with its app files bundled. The home-screen app caches its files on the first online visit. Journal data belongs to the installation where you logged it. Use **Backup & export** to move a journal between Android, the web app and desktop.
+The APK comes with its app files bundled. The home-screen app caches its files on the first online visit. Sign in to restore a synced journal across devices. Use **Backup & export** to move a guest or local journal.
 
 ## Run on your computer
 
@@ -42,7 +42,7 @@ Check that Node reports v24 or newer. The first install downloads the locked dep
 
 ### 3. Check the app
 
-Sign up for a local account or choose **Continue as guest** for a temporary session. On your first visit, enter your age, height, weight and activity level to set up your fitness profile. Open **Body**, drag to rotate the model, and select a muscle on the model or in the list. Try **Log workout → Add exercise** to check the exercise catalog.
+Sign up for a local account or choose **Continue as guest** to save a separate journal on this device. On your first visit, enter your age, height, weight and activity level to set up your fitness profile. Open **Body**, drag to rotate the model, and select a muscle on the model or in the list. Try **Log workout → Add exercise** to check the exercise catalog.
 
 Press **Ctrl+C** to stop the development server. To restart, open the same folder and run `npm run dev`. After pulling dependency changes, rerun `npm ci`.
 
@@ -65,25 +65,24 @@ The build generates assets and checks TypeScript before creating the following o
 
 ## Journal and backups
 
-Data stays in the browser profile and site where you entered it. Development, preview, standalone files and other devices have separate storage. Use the same address and browser each time. Before clearing site data or switching locations, open **Backup & export** and save a JSON backup privately. Restore it into a local account at the destination. Restoring replaces that journal. Backups contain unencrypted personal information. Keep them outside the repository.
+Guest journals and older local password accounts stay in the installation where you entered them. A Firebase account restores synced progress on another device or after reinstall. Check **Profile → Account** for sync status before clearing app data. **Backup & export** saves a private JSON copy and can move a journal between accounts. Restoring replaces the current journal. Keep backups outside the repository.
 
 ## Firebase sign-in
 
 1. In the Firebase console, open or create a project and add a Web app under **Project settings → Your apps**.
 2. In **Authentication → Sign-in method**, enable **Google** and select a support email. Enable **Email/Password** if you also want Firebase email sign-in and password reset.
 3. In **Authentication → Settings → Authorized domains**, add the host serving Fibrune. For a development project, add `localhost` or `127.0.0.1` if you use it. For a hosted build, add its HTTPS hostname.
-4. Copy `.env.example` to `.env.local` and fill in the four public Web app values from step 1. If enabled in step 2, set `VITE_FIREBASE_EMAIL_PASSWORD=true`.
-5. Restart the development server and open its localhost address. For hosting, rebuild with `npm run build:mobile` and serve `dist/mobile/` over HTTPS. Test **Continue with Google** in a browser tab.
+4. Copy `.env.example` to `.env.local` and fill in the four public Web app values from step 1. Leave `VITE_FIREBASE_EMAIL_PASSWORD=true` when Email/Password is enabled.
+5. Create a Standard edition Firestore database with ID `(default)`. Publish the contents of [firestore.rules](firestore.rules) under **Firestore Database → Rules**, or use `firebase deploy --only firestore:rules --project YOUR_PROJECT_ID` with an authorized Firebase CLI account.
+6. Restart the development server and open its localhost address. For hosting, rebuild with `npm run build:mobile` and serve `dist/mobile/` over HTTPS.
 
-Google sign-in uses a browser pop-up. The standalone HTML file and the Android APK's embedded WebView support local accounts and guest mode. Native Android Google sign-in needs a separate Credential Manager integration. See [Firebase's web guide](https://firebase.google.com/docs/auth/web/google-signin) and [Google's platform guidance](https://developers.google.com/identity/siwg/best-practices).
+Google sign-in uses Android Credential Manager in the APK and a browser pop-up in the hosted web app. Standalone HTML opened from a file supports guest and local password accounts. Use the local HTTP launcher for Firebase sign-in on desktop. See [Firebase's Android guide](https://firebase.google.com/docs/auth/android/google-signin) and [web guide](https://firebase.google.com/docs/auth/web/google-signin).
 
-Firebase Authentication manages identity. A Firebase account opens a journal scoped to its user ID in this browser's IndexedDB, while existing local password accounts retain their encrypted journals. Matching email addresses do not link journals automatically. Export a backup from the old account and restore it after signing in to move your journal.
+Firebase Authentication scopes a cloud journal to its account ID. Local password accounts and guest journals stay separate. To move an existing local or guest journal into Firebase, export it, sign in with your Firebase account, and restore the backup.
 
-### Cloud database recommendation
+### Cloud journal
 
-Use [Cloud Firestore](https://firebase.google.com/docs/firestore/rtdb-vs-firestore) for future sync of fitness profiles, workout sessions, meals, check-ins and plans. Give each entry its own document under the owning Firebase UID, such as `users/{uid}/workouts/{workoutId}`. Use [Cloud Storage for Firebase](https://firebase.google.com/docs/storage) for progress photos, with their metadata in Firestore. This keeps photos and growing journals out of individual documents.
-
-Before enabling sync, implement and test owner-only [security rules](https://firebase.google.com/docs/rules/basics), decide how offline edits from two devices merge, and monitor [Firestore read, write and storage costs](https://firebase.google.com/docs/firestore/pricing). This build only uses Firebase for sign-in and keeps workout and meal data on the device.
+Signed-in changes save to a device cache first. Fibrune compresses the journal losslessly and checks the saved data when restoring it. Firestore stores the backup in parts under `users/{uid}/fibruneJournal`. Pending changes sync when the account is open and connected. If two devices saved different versions, **Profile → Account** offers the cloud copy and **Backup & export** lets you keep the local version first.
 
 ## Working on the code
 
@@ -100,11 +99,11 @@ Run `npm run assets` followed by `npm run typecheck` for a standalone type check
 
 ### Build the Android APK
 
-On Windows, install a JDK and the Android SDK with Platform 34 and Build Tools 36.0.0. Set `JAVA_HOME` and `ANDROID_HOME` if the JDK and SDK live outside the usual locations. Set `FIBRUNE_KEYSTORE_PASSWORD` in your shell from your signing credentials, then run the following commands in PowerShell.
+On Windows, install a JDK, Gradle 9.6 or newer, Android SDK Platform 37, and Build Tools 36.0.0. Set `JAVA_HOME` and `ANDROID_HOME` if needed. In Firebase, register the Android app as `io.github.anirudhrao24.fibrunefitness`, add the SHA-1 fingerprint of the APK signing certificate, and download its updated `google-services.json`. Set `FIBRUNE_KEYSTORE_PASSWORD` locally, then build from PowerShell.
 
 ~~~powershell
 npm.cmd run build:mobile
-& ./scripts/build/android.ps1 -Keystore 'C:/path/to/fibrune.p12'
+& ./scripts/build/android.ps1 -Keystore 'C:/path/to/fibrune.p12' -FirebaseConfig 'C:/path/to/google-services.json'
 ~~~
 
 The script verifies the signature and writes the APK to `dist/android/`. Reuse the same release key for upgrades. Keep the key and its password outside the repository.

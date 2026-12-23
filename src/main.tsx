@@ -8,12 +8,14 @@ import "./styles/motion.css";
 import "./styles/tools.css";
 import "./styles/mobile.css";
 import "./styles/profile.css";
+import "./styles/studio.css";
 import { App } from "./app/App";
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 
 import logo from "../assets/branding/icon-192.png";
-import { resume } from "./storage/vault";
+import { clearOldLocalSession } from "./storage/vault";
+import { resumeGuest } from "./storage/guestJournal";
 import type { SessionAccount } from "./storage/session";
 import { SignIn } from "./features/auth/SignIn";
 import { ProfileSetup } from "./features/profile/ProfileSetup";
@@ -69,18 +71,23 @@ function Gate() {
   useEffect(() => {
     let active = true;
     async function restore() {
-      const local = await resume();
-      try {
-        const account =
-          local ?? (firebaseAvailable() ? await resumeFirebase() : null);
-        if (active) enter(account);
-      } catch {
-        if (active) {
-          setResumeError(
-            "Could not restore your sign-in. Please sign in again.",
-          );
-          enter(null);
-        }
+      let error = "";
+      clearOldLocalSession();
+      const firebase = firebaseAvailable()
+        ? await resumeFirebase().catch(() => {
+            error = "Could not restore your sign-in. Please sign in again.";
+            return null;
+          })
+        : null;
+      const account =
+        firebase ??
+        (await resumeGuest().catch(() => {
+          error = "Could not open the guest journal. Check your device storage and try again.";
+          return null;
+        }));
+      if (active) {
+        if (!account && error) setResumeError(error);
+        enter(account);
       }
     }
     void restore();
@@ -110,4 +117,6 @@ function Gate() {
     />
   );
 }
-createRoot(document.getElementById("root")!).render(<Gate />);
+const root = document.getElementById("root")!;
+if (window.top === window.self) createRoot(root).render(<Gate />);
+else root.textContent = "Open Fibrune in its own tab to access your journal.";

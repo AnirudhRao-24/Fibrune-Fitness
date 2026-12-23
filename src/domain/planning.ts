@@ -89,34 +89,30 @@ export function fit(samples: Feedback[], name: string, rule: number) {
         x.base > 0,
     )
     .sort((a, b) => a.at - b.at);
-  const slope = (training: Feedback[]) => {
-    const prior = 3 * rule ** 2;
-    return Math.max(
-      0.65,
-      Math.min(
-        1.35,
-        (prior + training.reduce((s, x) => s + x.base * x.actual, 0)) /
-          (prior + training.reduce((s, x) => s + x.base ** 2, 0)),
-      ),
-    );
-  };
-  const trials = rows.slice(4);
-  const mae = (learn: boolean) =>
-    trials.reduce(
-      (sum, x, i) =>
-        sum +
-        Math.abs(x.actual - x.base * (learn ? slope(rows.slice(0, i + 4)) : 1)),
-      0,
-    ) / Math.max(1, trials.length);
-  const model = mae(true),
-    baseline = mae(false),
+  const prior = 3 * rule ** 2;
+  let weighted = 0;
+  let squared = 0;
+  let modelError = 0;
+  let baselineError = 0;
+  const slope = () => Math.max(0.65, Math.min(1.35, (prior + weighted) / (prior + squared)));
+  for (const [index, row] of rows.entries()) {
+    if (index >= 4) {
+      modelError += Math.abs(row.actual - row.base * slope());
+      baselineError += Math.abs(row.actual - row.base);
+    }
+    weighted += row.base * row.actual;
+    squared += row.base ** 2;
+  }
+  const trials = Math.max(1, rows.length - 4);
+  const model = modelError / trials,
+    baseline = baselineError / trials,
     active = rows.length >= 8 && model < baseline;
   return {
     n: rows.length,
     model,
     baseline,
     active,
-    scale: active ? slope(rows) : 1,
+    scale: active ? slope() : 1,
   };
 }
 export function calibrated(
@@ -214,9 +210,16 @@ function csvRecords(source: string) {
   let quoted = false;
   let closed = false;
   function pushField() {
+    if (row.length >= 64 || field.length > 1_024)
+      throw Error("Choose a CSV with up to 64 columns and shorter fields.");
     row.push(field.trim());
     field = "";
     closed = false;
+  }
+  function pushRecord() {
+    if (row.length <= 1 && !row[0]) return;
+    if (records.length >= 5_001) throw Error("Choose a CSV with up to 5,000 readings.");
+    records.push(row);
   }
   for (let i = 0; i < source.length; i++) {
     const ch = source[i];
@@ -233,7 +236,7 @@ function csvRecords(source: string) {
       pushField();
     } else if (ch === "\n" || ch === "\r") {
       pushField();
-      if (row.length > 1 || row[0]) records.push(row);
+      pushRecord();
       row = [];
       if (ch === "\r" && source[i + 1] === "\n") i++;
     } else if (ch === '"' && !closed && !field.trim()) {
@@ -247,11 +250,12 @@ function csvRecords(source: string) {
   }
   if (quoted) throw Error("A quoted field is missing its closing quote.");
   pushField();
-  if (row.length > 1 || row[0]) records.push(row);
+  pushRecord();
   return records;
 }
 
 export function parseDaily(csv: string) {
+  if (csv.length > maxWearableCsvBytes) throw Error("Choose a wearable CSV smaller than 1 MB.");
   const [header = [], ...lines] = csvRecords(csv.replace(/^\uFEFF/, "").trim());
   const keys = header.map((x) => x.toLowerCase().replace(/[^a-z]/g, ""));
   const date = keys.findIndex((k) => k === "date" || k === "day");
@@ -304,3 +308,5 @@ export function parseDaily(csv: string) {
   if (!rows.size) throw Error("No supported readings found.");
   return [...rows.values()];
 }
+
+export const maxWearableCsvBytes = 1_000_000;

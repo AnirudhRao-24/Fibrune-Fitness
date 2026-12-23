@@ -1,0 +1,65 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
+plugins {
+    id 'com.android.application' version '9.4.1'
+}
+
+def projectRoot = layout.projectDirectory.dir('..')
+def releaseVersion = new JsonSlurper().parse(projectRoot.file('package.json').asFile).version
+def versionParts = releaseVersion.tokenize('.').collect { it as int }
+def versionNumber = versionParts[0] * 1000000 + versionParts[1] * 1000 + versionParts[2]
+def generatedAssets = layout.buildDirectory.dir('generated/fibruneAssets')
+def generatedResources = layout.buildDirectory.dir('generated/fibruneResources')
+
+android {
+    namespace 'io.github.anirudhrao24.fibrunefitness'
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId 'io.github.anirudhrao24.fibrunefitness'
+        minSdk = 26
+        targetSdk = 34
+        versionCode = versionNumber
+        versionName = releaseVersion
+        buildConfigField 'String', 'GOOGLE_WEB_CLIENT_ID',
+                JsonOutput.toJson(providers.environmentVariable('FIBRUNE_GOOGLE_WEB_CLIENT_ID').getOrElse(''))
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            assets.srcDir generatedAssets.get().asFile
+            res.srcDir generatedResources.get().asFile
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.17.1'
+    implementation 'androidx.credentials:credentials:1.5.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.5.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
+}
+
+tasks.register('copyMobileApp', Sync) {
+    from(projectRoot.dir('dist/mobile')) { into 'web' }
+    from(projectRoot.file('licenses/Attribution.txt')) { into 'web' }
+    into generatedAssets
+}
+
+tasks.register('copyAppIcon', Sync) {
+    from(projectRoot.file('assets/branding/icon-192.png')) {
+        into 'drawable'
+        rename { 'fibrune.png' }
+    }
+    into generatedResources
+}
+
+tasks.named('preBuild') {
+    dependsOn 'copyMobileApp', 'copyAppIcon'
+}

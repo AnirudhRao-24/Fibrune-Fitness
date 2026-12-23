@@ -35,13 +35,18 @@ export function TrainPage({
   const [workoutDate, setWorkoutDate] = useState(day());
   const [editing, edit] = useState<number>();
   return (
-    <div className="dashboard">
-      <article>
+    <div className="dashboard trainingBoard">
+      <article className="workPanel">
         <h2>
           <Dumbbell />
           Workout logger
           <small className="libraryCount">{lib.length} exercises</small>
         </h2>
+        <div className="sessionBand">
+          <div><strong>{new Set(sets.map((entry) => entry.name)).size}</strong><small>Exercises</small></div>
+          <div><strong>{sets.length}</strong><small>Sets in draft</small></div>
+          <div><strong>{sets.filter((entry) => entry.done).length}</strong><small>Completed</small></div>
+        </div>
         {!sets.length && (
           <p>
             Choose an exercise, enter your sets and finish to save. Start the

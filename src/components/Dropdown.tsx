@@ -265,7 +265,7 @@ export function Dropdown({
               </button>
             ))}
           </div>,
-          document.body,
+          trigger.current?.closest("dialog[open]") ?? document.body,
         )}
     </span>
   );

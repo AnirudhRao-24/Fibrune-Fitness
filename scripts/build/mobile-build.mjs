@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { createHash } from "node:crypto";
+import { applyBrowserPolicy } from "./security-policy.mjs";
 const root = "dist/mobile/";
 for (const f of ["icon-192.png", "icon-512.png"])
   fs.copyFileSync("assets/branding/" + f, root + f);
@@ -18,12 +19,22 @@ const manifest = {
   })),
 };
 fs.writeFileSync(root + "app.webmanifest", JSON.stringify(manifest));
+fs.writeFileSync(
+  root + "register-sw.js",
+  'if(location.hostname!=="appassets.androidplatform.net"&&"serviceWorker"in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});',
+);
+const page = fs.readFileSync(root + "index.html", "utf8").replace(
+  "</head>",
+  '<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><script defer src="./register-sw.js"></script></head>',
+);
+fs.writeFileSync(root + "index.html", applyBrowserPolicy(page, "mobile"));
 const files = [
   "./",
   "./index.html",
   "./icon-192.png",
   "./icon-512.png",
   "./app.webmanifest",
+  "./register-sw.js",
   ...fs.readdirSync(root + "assets").map((n) => "./assets/" + n),
 ];
 const prefix = "fibrune-web-";
@@ -48,15 +59,10 @@ self.addEventListener("activate",e=>e.waitUntil((async()=>{
  await self.clients.claim()
 })()))
 self.addEventListener("fetch",e=>{
- if(!e.request.url.startsWith(scope)||e.request.method!=="GET")return
- // This cache contains only static build files. Module requests can vary by Origin.
+ const url=new URL(e.request.url)
+ url.search=""
+ if(e.request.method!=="GET"||!staticUrls.has(url.href))return
  e.respondWith(caches.open(version).then(async c=>await c.match(e.request,{ignoreSearch:true,ignoreVary:true})||fetch(e.request)))
-})`,
+})
+const staticUrls=new Set(${JSON.stringify(files)}.map(file=>new URL(file,scope).href))`,
 );
-const page = fs
-  .readFileSync(root + "index.html", "utf8")
-  .replace(
-    "</head>",
-    '<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><script>if(!window.FibruneAndroid&&"serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}))</script></head>',
-  );
-fs.writeFileSync(root + "index.html", page);

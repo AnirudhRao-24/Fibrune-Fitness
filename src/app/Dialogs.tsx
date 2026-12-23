@@ -1,5 +1,6 @@
 import { Dropdown } from "../components/Dropdown";
-import { ScanLine, Star, X } from "lucide-react";
+import { Plus, ScanLine, Star, X } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { date, select } from "../components/fields";
 import { Checkin } from "../features/journal/Checkin";
 import { Recipe } from "../features/nutrition/Recipe";
@@ -48,12 +49,24 @@ export function Dialogs({
   favorites,
   error,
 }: Workspace) {
+  const overlay = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = overlay.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  useEffect(() => {
+    if (modal === "Quick actions") overlay.current?.querySelector("input")?.focus();
+  }, [modal]);
   return (
-    <div
-      className="shade"
+    <dialog
+      ref={overlay}
+      className="shade studioOverlay"
+      aria-labelledby="dialog-title"
+      onCancel={(event) => { event.preventDefault(); open(""); }}
       onMouseDown={(e) => e.target === e.currentTarget && open("")}
     >
-      <article className="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+      <article className="dialog studioSheet">
         <h2 aria-labelledby="dialog-title">
           <span id="dialog-title">{sel ? muscleLabel(sel.name) : modal}</span>
           <button className="link" aria-label="Close" onClick={() => open("")}>
@@ -243,7 +256,7 @@ export function Dialogs({
               </button>
               <button onClick={() => open("Custom exercise")}>Custom</button>
             </div>
-            <div className="results">
+            <div className="results exerciseResults">
               {lib
                 .filter(
                   (e) =>
@@ -255,37 +268,33 @@ export function Dialogs({
                       .includes(search.toLowerCase()),
                 )
                 .map((e) => (
-                  <details key={e.name}>
-                    <summary>
-                      {e.name} · {e.equipment}
-                    </summary>
-                    <p>
-                      {e.primaryMuscles.map(muscleLabel).join(", ")} · {e.pattern}
-                    </p>
-                    <Demo ex={e} />
-                    <button className="link" onClick={() => preview(e)}>
-                      <ScanLine /> View muscles in 3D
-                    </button>
-                    <div className="row">
-                      <button className="primary" onClick={() => add(e.name)}>
-                        Add set
+                  <div className="exercisePick" key={e.name}>
+                    <details>
+                      <summary>
+                        <strong>{e.name}</strong><small>{e.equipment}</small>
+                      </summary>
+                      <p>{e.primaryMuscles.map(muscleLabel).join(", ")} · {e.pattern}</p>
+                      <Demo ex={e} />
+                      <button className="link" onClick={() => preview(e)}>
+                        <ScanLine /> View muscles in 3D
                       </button>
-                      <button
-                        className="fav"
-                        aria-pressed={favorites.includes(e.name)}
-                        onClick={() =>
-                          save({
+                      <div className="row">
+                        <button
+                          className="fav"
+                          aria-pressed={favorites.includes(e.name)}
+                          onClick={() => save({
                             favorites: favorites.includes(e.name)
-                              ? favorites.filter((n) => n !== e.name)
+                              ? favorites.filter((name) => name !== e.name)
                               : [...favorites, e.name],
-                          })
-                        }
-                      >
-                        <Star />
-                        {favorites.includes(e.name) ? "Unpin" : "Pin exercise"}
-                      </button>
-                    </div>
-                  </details>
+                          })}
+                        >
+                          <Star />
+                          {favorites.includes(e.name) ? "Unpin" : "Pin exercise"}
+                        </button>
+                      </div>
+                    </details>
+                    <button className="exerciseAdd" aria-label={"Add " + e.name} onClick={() => add(e.name)}><Plus /></button>
+                  </div>
                 ))}
               <p className="nothing">
                 No matching exercises. Try another search or clear the filters.
@@ -300,7 +309,7 @@ export function Dialogs({
               const f = new FormData(e.currentTarget),
                 get = (k: string) => String(f.get(k) || "").trim(),
                 name = get("name");
-              if (!name || [...lib, ...pantry].some((a) => a.name === name))
+              if (!name || name.length > 160 || [...lib, ...pantry].some((a) => a.name === name))
                 return alert("Choose a unique name");
               if (modal === "Custom exercise") {
                 save({
@@ -339,7 +348,7 @@ export function Dialogs({
               }
             }}
           >
-            <input name="name" placeholder="Name" required />
+            <input name="name" placeholder="Name" required maxLength={160} />
             {modal === "Custom exercise" ? (
               <>
                 {[gear, muscles, ["", ...muscles]].map((opts, i) => (
@@ -352,8 +361,8 @@ export function Dialogs({
                     </Dropdown>
                   </label>
                 ))}
-                <input placeholder="Movement pattern" required name="pattern" />
-                <input placeholder="Cues" name="cues" />
+                <input placeholder="Movement pattern" required name="pattern" maxLength={160} />
+                <input placeholder="Cues" name="cues" maxLength={4_000} />
               </>
             ) : (
               <>
@@ -375,6 +384,7 @@ export function Dialogs({
                     <input
                       type="number"
                       min="0"
+                      max={i === 0 ? 1000 : i < 5 ? 100 : 100_000}
                       step="any"
                       required={i < 5}
                       name={k}
@@ -387,6 +397,6 @@ export function Dialogs({
           </form>
         )}
       </article>
-    </div>
+    </dialog>
   );
 }

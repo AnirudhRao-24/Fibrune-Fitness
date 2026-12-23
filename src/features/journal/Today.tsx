@@ -12,6 +12,7 @@ import {
   Utensils,
   Weight,
 } from "lucide-react";
+import { useRef, useState } from "react";
 import { Sculpture } from "../../components/Sculpture";
 import { hasTargets, recoveryLabel, targets, total } from "../../domain/engine";
 import { day } from "../../domain/tracking";
@@ -37,6 +38,10 @@ export function Today({
   const today = day(time),
     entry = d.entries?.find((e) => e.day === today),
     logs = d.log.filter((w) => day(w.at) >= day(time, -6) && w.at <= time);
+  const [weekDay, pickDay] = useState(today);
+  const portrait = useRef<HTMLElement>(null);
+  const selectedDay = weekDay >= day(time, -6) && weekDay <= today ? weekDay : today;
+  const daySessions = logs.filter((session) => day(session.at) === selectedDay);
   const trained = state.filter((s) => s.last);
   const score = Math.round(
     trained.reduce((sum, s) => sum + s.pct, 0) / Math.max(1, trained.length),
@@ -45,8 +50,7 @@ export function Today({
       d.meals.filter((m) => day(m.at) === today).flatMap((m) => m.items),
     ),
     target = targets(d.p);
-  const ready = trained.filter((s) => s.pct >= 95),
-    tired = state.filter((s) => s.pct < 95).sort((a, b) => a.pct - b.pct);
+  const tired = state.filter((s) => s.pct < 95).sort((a, b) => a.pct - b.pct);
   const w = d.log.at(-1),
     water = entry?.water || 0;
   const plan = d.plans?.[today];
@@ -110,76 +114,40 @@ export function Today({
   }
   const goal = goalSummary[d.p.goal];
   return (
-    <div className="daily">
-      {!trained.length ? (
-        <article className="readiness fresh">
-          <div className="orbitArt">
-            <Sculpture />
-          </div>
-          <div>
-            <small>Body map</small>
-            <h2>Explore your muscles</h2>
-            <p>
-              Rotate the model or select a muscle. Recovery appears after your
-              first workout.
-            </p>
-            <button className="link" onClick={() => navigate(0)}>
+    <div className="daily homeBoard">
+      <article className="trainingHero" ref={portrait}>
+        <div className="heroOrbit" aria-hidden="true" />
+        <Sculpture anchor={portrait} scene="hero" />
+        <div className="trainingHeroCopy">
+          <div className="heroStatus"><i />{d.live ? "Workout in progress" : plan?.moves.length ? "On your schedule" : "Training journal"}</div>
+          <h2>{d.live ? "Back to your session." : plan?.moves.length ? plan.title : "Make your next move."}</h2>
+          <p>{trained.length
+            ? `${score}% average estimated recovery across ${trained.length} trained muscle groups.`
+            : "Log a workout to see what you trained and how your muscles recover."}</p>
+          <div className="heroActions">
+            <button className="primary" onClick={() => !d.live && plan?.moves.length ? startPlan() : navigate(1)}>
+              <Dumbbell /> {d.live ? "Resume workout" : plan?.moves.length ? "Start workout" : "Log workout"}
+            </button>
+            <button className="heroSecondary" onClick={() => navigate(0)}>
               Explore body <ArrowRight />
             </button>
           </div>
-        </article>
-      ) : (
-        <article className="readiness">
-          <div
-            className="ring"
-            style={{
-              background:
-                "conic-gradient(var(--lime) " + score + "%,#343934 0)",
-            }}
-          >
-            <div>
-              <b>
-                {score}
-                <em>%</em>
-              </b>
-              <small>Recovery</small>
-            </div>
-          </div>
-          <div>
-            <small>Estimated recovery</small>
-            <h2>
-              {ready.length} of {trained.length} tracked groups at 95%+
-            </h2>
-            <p>
-              {ready.length
-                ? "Estimated at 95% or higher · " +
-                  ready
-                    .slice(0, 5)
-                    .map((s) => muscleLabel(s.name))
-                    .join(", ") +
-                  (ready.length > 5
-                    ? " and " + (ready.length - 5) + " more"
-                    : "")
-                : "No groups at 95% yet."}
-            </p>
-            <button className="link" onClick={() => navigate(0)}>
-              Explore body <ArrowRight />
-            </button>
-          </div>
-        </article>
-      )}
+        </div>
+      </article>
       <article className="week">
         <h2>
-          <CalendarDays /> 7 calendar days <small>{logs.length} sessions</small>
+          <CalendarDays /> This week <small>{logs.length} sessions</small>
         </h2>
-        <div>
+        <div className="weekDays">
           {Array.from({ length: 7 }, (_, i) => {
             const date = day(time, i - 6),
               sessions = logs.filter((w) => day(w.at) === date);
             return (
-              <span
+              <button
                 key={date}
-                title={date + " · " + sessions.length + " sessions"}
+                aria-label={date + " · " + sessions.length + " sessions"}
+                aria-pressed={selectedDay === date}
+                onClick={() => pickDay(date)}
               >
                 <small>
                   {new Date(date + "T12:00").toLocaleString("en", {
@@ -189,29 +157,20 @@ export function Today({
                 <b className={sessions.length ? "hit" : ""}>
                   {sessions.length ? <Check /> : Number(date.slice(-2))}
                 </b>
-              </span>
+              </button>
             );
           })}
         </div>
         <p>
-          {w
-            ? "Latest · " + w.sets[0].name + " · " + w.sets.length + " sets"
-            : "Start your first workout"}
+          {daySessions.length
+            ? daySessions.length + (daySessions.length === 1 ? " workout · " : " workouts · ")
+              + daySessions.reduce((sum, session) => sum + session.sets.length, 0) + " sets"
+            : selectedDay === today ? "No workouts logged today." : "No workouts logged on this day."}
         </p>
-        <button
-          className="primary"
-          onClick={() =>
-            !d.live && plan?.moves.length ? startPlan() : navigate(1)
-          }
-        >
-          <Dumbbell />{" "}
-          {d.live
-            ? "Resume workout"
-            : plan?.moves.length
-              ? "Start today’s workout"
-              : "Log workout"}
-          <ArrowRight />
-        </button>
+        <div className="weekActions">
+          <button className="link" onClick={() => open("Plan week")}>Plan week <ArrowRight /></button>
+          <button className="link" onClick={() => open("Readiness")}>Readiness <ArrowRight /></button>
+        </div>
       </article>
       <article>
         <h2>

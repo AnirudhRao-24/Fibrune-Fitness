@@ -52,14 +52,19 @@ function makeArt() {
     }
   }
 
-  const dots = Buffer.alloc(270 * 270);
-  for (let y = 0; y < 270; y++)
-    for (let x = 0; x < 270; x++) {
-      const k = y * size * 4 + x * 4;
-      if (Number.isFinite(depth[k]))
-        dots[y * 270 + x] = 1 + Math.round(light[k] * 254);
+  // Keep the model-space depth. The banners can turn and scatter this study
+  // on Canvas without opening a second WebGL context on a phone.
+  const points = [];
+  for (let y = 30; y < 965; y += 7) {
+    for (let x = 52 + (y % 2) * 3; x < size - 52; x += 7) {
+      const k = y * size + x;
+      if (!Number.isFinite(depth[k])) continue;
+      points.push(x - size / 2, y - 445, Math.round(depth[k] * projection / 23000),
+        Math.round(light[k] * 255));
     }
-  fs.writeFileSync(".generated/dots.dat", dots.toString("base64"));
+  }
+  fs.writeFileSync(".generated/portrait.dat",
+    Buffer.from(Int16Array.from(points).buffer).toString("base64"));
 }
 makeArt();
 const w = 600,

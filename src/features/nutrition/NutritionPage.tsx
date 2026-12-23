@@ -43,6 +43,8 @@ export function NutritionPage({
     .slice(0, 12);
   const invalid =
     pending || !items.length || items.some((item) => item.qty <= 0);
+  const nutrients = [["protein", "Protein"], ["carbs", "Carbs"], ["fat", "Fat"]] as const;
+  const grams = nutrients.reduce((sum, [key]) => sum + intake[key], 0);
 
   function logMeal() {
     const date = draft?.date ?? day(time);
@@ -70,8 +72,17 @@ export function NutritionPage({
   }
 
   return (
-    <div className="dashboard">
-      <article>
+    <div className="dashboard mealBoard">
+      <article className="fuelBand" aria-label="Today's nutrition">
+        {([["kcal", "Calories"], ["protein", "Protein"], ["carbs", "Carbohydrates"], ["fat", "Fats"]] as const).map(([key, label]) => (
+          <div key={key}>
+            <small>{label}</small>
+            <strong>{Math.round(intake[key]).toLocaleString()}<span>{key === "kcal" ? " kcal" : " g"}</span></strong>
+            {target[key] > 0 && <><progress aria-label={label + " target"} value={Math.min(intake[key], target[key])} max={target[key]} /><small>Target {fmt(target[key])} {key === "kcal" ? "kcal" : "g"}</small></>}
+          </div>
+        ))}
+      </article>
+      <article className="workPanel">
         <h2>
           <Utensils />
           {draft?.editingAt === undefined ? "Meal builder" : "Edit meal"}
@@ -84,6 +95,7 @@ export function NutritionPage({
           value={meal}
           onChange={(event) => title(event.target.value)}
           placeholder="Meal name (optional)"
+          maxLength={160}
         />
         <div className="row">
           <label>
@@ -233,20 +245,15 @@ export function NutritionPage({
           ))}
       </article>
       <aside>
-        <article>
-          <h2>
-            <Flame /> {target.kcal > 0 ? "Daily targets" : "Today’s intake"}
-          </h2>
-          {(["kcal", "protein", "carbs", "fat"] as const).map((key) => (
-            <p key={key}>
-              {key} · {fmt(intake[key])}{" "}
-              {target[key] > 0 && <>/ {fmt(target[key])}</>}
-              {target[key] > 0 && (
-                <progress max={target[key]} value={intake[key]} />
-              )}
-            </p>
-          ))}
-          Fiber · {fmt(intake.fiber)} g
+        <article className="nutrientMix">
+          <h2><Flame /> Macro split <small>By grams</small></h2>
+          <div className="macroSplit" aria-hidden="true">
+            {grams > 0 && nutrients.map(([key]) => <i key={key} data-macro={key} style={{ flexGrow: intake[key] / grams }} />)}
+          </div>
+          {grams > 0 ? <div className="macroLegend">
+            {nutrients.map(([key, label]) => <div key={key}><i data-macro={key} />{label}<strong>{Math.round(intake[key] / grams * 100)}%</strong></div>)}
+          </div> : <p>Log a meal to see your macro split.</p>}
+          <small>Fiber · {fmt(intake.fiber)} g</small>
         </article>
         <article>
           <h2>Meal history</h2>

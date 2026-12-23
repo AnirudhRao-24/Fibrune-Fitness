@@ -1,195 +1,214 @@
-import { useEffect, useRef } from "react";
-import packed from "../../.generated/dots.dat?raw";
-// Keep the projection scale independent of the drawing area so moving particles
-// and shoulders can pass beyond the original portrait on every side.
-const artSize = 1080;
-function makePortrait() {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = artSize;
-  const ctx = canvas.getContext("2d")!;
-  const size = artSize,
-    light = atob(packed);
-  const compact = matchMedia("(max-width: 800px), (pointer:coarse)").matches;
-  const stride = compact ? 6 : 4;
-  const points: {
-    x: number;
-    y: number;
-    r: number;
-    alpha: number;
-    dx: number;
-    dy: number;
-    vx: number;
-    vy: number;
-    seed: number;
-  }[] = [];
-  ctx.fillStyle = "#d4ff80";
-  for (let y = 0; y < size; y += stride)
-    for (let x = 0; x < size; x += stride) {
-      const v = light.charCodeAt((y >> 2) * 270 + (x >> 2));
-      if (!v) continue;
-      const a = (v - 1) / 254,
-        r = ((0.72 + 1.15 * a) * stride) / 4;
-      const edge = Math.min(1, x / 160, (size - x) / 160, (size - y) / 320);
-      ctx.globalAlpha = (0.26 + 0.74 * a) * edge * edge * (3 - 2 * edge);
-      points.push({
-        x,
-        y,
-        r,
-        alpha: ctx.globalAlpha,
-        dx: 0,
-        dy: 0,
-        vx: 0,
-        vy: 0,
-        seed: Math.sin(x * 0.35 + y * 0.29),
-      });
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
+import { useEffect, useRef, type RefObject } from "react";
+import { createPortal } from "react-dom";
+import packed from "../../.generated/portrait.dat?raw";
 
-  const buckets = Array.from({ length: 100 }, () => [] as typeof points);
-  for (const p of points)
-    buckets[Math.floor(p.x / 108) + 10 * Math.floor(p.y / 108)].push(p);
-  return { still: canvas, buckets, stride };
+let cloud: Int16Array | undefined;
+function points() {
+  return cloud ??= new Int16Array(
+    Uint8Array.from(atob(packed), (value) => value.charCodeAt(0)).buffer,
+  );
 }
-let portrait: ReturnType<typeof makePortrait> | undefined;
-export function Sculpture() {
+
+const colors = ["#728a54", "#92ae68", "#b8d67f", "#d2ef9b", "#eafab8", "#f6ffd7"];
+
+export function Sculpture({ anchor, scene }: {
+  anchor: RefObject<HTMLElement | null>;
+  scene: "hero" | "entry";
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const canvas = ref.current!,
-      ctx = canvas.getContext("2d")!;
-    const size = canvas.width;
-    const { still, buckets, stride } = (portrait ??= makePortrait());
-    ctx.drawImage(still, 0, 0);
-    const media = matchMedia("(prefers-reduced-motion: reduce)");
-    const panel = canvas.closest<HTMLElement>(".fresh, .entry")!;
-    let px = -500,
-      py = -500,
-      last = 0,
-      frame = 0,
-      impulse = 0,
-      inside = false;
-    const active = new Set<(typeof buckets)[number][number]>();
-    function draw(t: number) {
+    const element = ref.current;
+    const host = anchor.current;
+    if (!element || !host) return;
+    const canvas = element;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const context = ctx;
+    const inHero = scene === "hero";
+    const pointerSurface = inHero ? host : window;
+    const leaveSurface = inHero ? host : document.documentElement;
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    const compact = matchMedia("(pointer: coarse), (max-width: 650px)");
+    const data = points();
+    const projected = new Float32Array(data.length);
+    let width = 0, height = 0, frame = 0, lastFrame = 0, visible = true;
+    let centerX = 0, centerY = 0, scale = 1;
+    let cursorX = 0, cursorY = 0, yaw = 0, pitch = 0, targetYaw = 0, targetPitch = 0;
+    let energy = 0, targetEnergy = 0, burst = 0;
+
+    function request() {
+      if (!frame && visible && !document.hidden) frame = requestAnimationFrame(draw);
+    }
+    function draw(now: number) {
       frame = 0;
-      const dt = Math.min(2, Math.max(0.32, (t - last) / 16.67));
-      last = t;
-      ctx.globalAlpha = 1;
-      ctx.clearRect(0, 0, size, size);
-      ctx.drawImage(still, 0, 0);
-      if (media.matches) {
-        for (const p of active) p.dx = p.dy = p.vx = p.vy = 0;
-        active.clear();
-        return;
-      }
-      if (inside || impulse > 0.01) {
-        const r = 112 + impulse * 48;
-        for (
-          let by = Math.max(0, Math.floor((py - r) / 108));
-          by <= Math.min(9, Math.floor((py + r) / 108));
-          by++
-        )
-          for (
-            let bx = Math.max(0, Math.floor((px - r) / 108));
-            bx <= Math.min(9, Math.floor((px + r) / 108));
-            bx++
-          )
-            for (const p of buckets[by * 10 + bx])
-              if ((p.x - px) ** 2 + (p.y - py) ** 2 < r * r) active.add(p);
-      }
-      let moving = false;
-      for (const p of active) {
-        const dx = p.x - px,
-          dy = p.y - py,
-          dist = Math.hypot(dx, dy) || 1;
-        const strength = Math.max(0, 1 - dist / (112 + impulse * 48));
-        const push = (inside ? 43 : 0) + impulse * 64;
-        const scale = (strength * strength * push) / Math.max(17, dist);
-        const tx = (dx - dy * 0.32 + p.seed * 14) * scale,
-          ty = (dy + dx * 0.32 + p.seed * 8) * scale;
-        p.vx = (p.vx + (tx - p.dx) * 0.095 * dt) * Math.pow(0.76, dt);
-        p.vy = (p.vy + (ty - p.dy) * 0.095 * dt) * Math.pow(0.76, dt);
-        p.dx += p.vx * dt;
-        p.dy += p.vy * dt;
-        moving ||= Math.abs(p.vx) + Math.abs(p.vy) > 0.018;
-        if (
-          Math.abs(p.dx) + Math.abs(p.dy) + Math.abs(p.vx) + Math.abs(p.vy) <
-          0.045
-        ) {
-          p.dx = p.dy = p.vx = p.vy = 0;
-          active.delete(p);
-          continue;
+      if (!visible || !width || !height || document.hidden) return;
+      const elapsed = lastFrame ? Math.min(now - lastFrame, 100) : 17;
+      lastFrame = now;
+      const speed = motion.matches ? 1 : 1 - Math.exp(-elapsed / 112);
+      yaw += (targetYaw - yaw) * speed;
+      pitch += (targetPitch - pitch) * speed;
+      energy += (targetEnergy - energy) * speed;
+      burst *= Math.exp(-elapsed / 125);
+      const cos = Math.cos(yaw), sin = Math.sin(yaw);
+      const onPhone = compact.matches;
+      const stride = onPhone ? 8 : 4;
+      const radius = Math.min(155, width * 0.29);
+      const spread = Math.min(1, energy + burst * 0.2);
+      context.clearRect(0, 0, width, height);
+      for (let i = 0; i < data.length; i += stride) {
+        const x = data[i] * cos + data[i + 2] * sin;
+        const z = data[i + 2] * cos - data[i] * sin;
+        const depth = 1 + z * 0.00048;
+        let u = centerX + x * depth * scale;
+        let v = centerY + (data[i + 1] + z * pitch) * depth * scale;
+        const index = i / 4;
+        const drifting = spread > 0.02 && index % 13 < 2;
+        if (drifting) {
+          // Scatter a fraction of the portrait across the drawing surface.
+          const fieldX = ((index * 0.61803398875 + 0.5) % 1) * width;
+          const fieldY = ((index * 0.75487766625 + 0.5) % 1) * height;
+          u += (fieldX - u) * spread;
+          v += (fieldY - v) * spread;
         }
-        ctx.clearRect(p.x - stride / 2, p.y - stride / 2, stride, stride);
+        const distance = Math.hypot(u - cursorX, v - cursorY);
+        const force = Math.max(0, 1 - distance / radius) ** 2 * (energy + burst) * 68;
+        if (force) {
+          u += force * ((u - cursorX) * 0.85 - (v - cursorY) * 0.4) / Math.max(18, distance);
+          v += force * ((v - cursorY) * 0.85 + (u - cursorX) * 0.4) / Math.max(18, distance);
+        }
+        projected[i] = u;
+        projected[i + 1] = v;
+        const bottomFade = Math.min(1, Math.max(0, (520 - data[i + 1]) / 250));
+        const edgeFade = inHero
+          ? Math.min(1, Math.max(0, Math.min(u, v, width - u, height - v) / 22))
+          : 1;
+        const dotSize = (0.35 + data[i + 3] / 255) * scale * (onPhone ? 2 : 1.65) + force * 0.012;
+        projected[i + 2] = edgeFade * (drifting
+          ? dotSize * bottomFade * (1 - spread) + spread * (0.45 + data[i + 3] / 410)
+          : dotSize * bottomFade);
+        projected[i + 3] = Math.min(5, Math.floor(data[i + 3] / 44 + force / 40)) +
+          (drifting ? colors.length : 0);
       }
-      ctx.fillStyle = "#e2ffa7";
-      for (const p of active) {
-        const glow = Math.min(1, (Math.abs(p.dx) + Math.abs(p.dy)) * 0.086);
-        ctx.globalAlpha = Math.min(1, p.alpha + glow * 0.56);
-        ctx.beginPath();
-        ctx.arc(p.x + p.dx, p.y + p.dy, p.r + 0.43 * glow, 0, Math.PI * 2);
-        ctx.fill();
+      for (let band = 0; band < colors.length * 2; band++) {
+        context.fillStyle = colors[band % colors.length];
+        context.globalAlpha = band < colors.length ? 1 : 1 - 0.53 * spread;
+        context.beginPath();
+        for (let i = 0; i < projected.length; i += stride) {
+          if (projected[i + 3] !== band || projected[i + 2] < 0.22) continue;
+          const x = projected[i], y = projected[i + 1], r = projected[i + 2];
+          if (r < 0.86) context.rect(x - r, y - r, r * 2, r * 2);
+          else {
+            context.moveTo(x + r, y);
+            context.arc(x, y, r, 0, Math.PI * 2);
+          }
+        }
+        context.fill();
       }
-      if (inside || impulse > 0.01) {
-        const glow = ctx.createRadialGradient(px, py, 0, px, py, 144);
-        glow.addColorStop(0, "#cafa5a33");
-        glow.addColorStop(1, "#bfea4500");
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = glow;
-        ctx.fillRect(px - 145, py - 145, 290, 290);
-      }
-      impulse *= Math.pow(0.9, dt);
-      if (impulse > 0.01 || moving) frame = requestAnimationFrame(draw);
+      context.globalAlpha = 1;
+      if (Math.abs(yaw - targetYaw) + Math.abs(pitch - targetPitch) +
+          Math.abs(energy - targetEnergy) + burst > 0.009) request();
+      else lastFrame = 0;
     }
-    function start() {
-      if (!frame) frame = requestAnimationFrame(draw);
-    }
-    function move(e: PointerEvent) {
-      if (
-        media.matches ||
-        (e.target as Element)?.closest("input,button,a,select")
-      )
+    function place() {
+      if (inHero) {
+        centerX = width * 0.74;
+        centerY = height * 0.49;
+        scale = Math.min(width / 950, height / 865);
         return;
-      const r = canvas.getBoundingClientRect();
-      if (
-        e.clientX < r.left ||
-        e.clientX > r.right ||
-        e.clientY < r.top ||
-        e.clientY > r.bottom
-      ) {
-        if (inside) leave();
+      }
+      const rect = anchor.current?.getBoundingClientRect();
+      if (!rect) return;
+      if (width <= 740) {
+        centerX = rect.left + rect.width * 0.72;
+        centerY = rect.top + rect.height * 0.91;
+        scale = Math.min(width / 870, height / 1100, 0.55);
+      } else {
+        centerX = rect.left + rect.width * 0.63;
+        centerY = height * 0.51 + rect.top;
+        scale = Math.min(rect.width / 680, height / 720);
+      }
+    }
+    function reposition() {
+      place();
+      request();
+    }
+    function resize() {
+      width = canvas.clientWidth;
+      height = canvas.clientHeight;
+      if (!width || !height) return;
+      const ratio = Math.min(devicePixelRatio || 1, compact.matches ? 1.25 : 1.6, Math.sqrt(3_000_000 / (width * height)));
+      const pixelWidth = Math.round(width * ratio), pixelHeight = Math.round(height * ratio);
+      if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+        canvas.width = pixelWidth;
+        canvas.height = pixelHeight;
+      }
+      context.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
+      reposition();
+    }
+    function move(event: Event) {
+      if (!(event instanceof PointerEvent) || motion.matches || !visible || !width || !height) return;
+      const bounds = inHero ? canvas.getBoundingClientRect() : undefined;
+      cursorX = event.clientX - (bounds?.left ?? 0);
+      cursorY = event.clientY - (bounds?.top ?? 0);
+      if (inHero && (cursorX < 0 || cursorX > width || cursorY < 0 || cursorY > height)) {
+        release();
         return;
       }
-      px = ((e.clientX - r.left) * size) / r.width;
-      py = ((e.clientY - r.top) * size) / r.height;
-      inside = true;
-      if (e.type === "pointerdown") impulse = 1;
-      start();
+      targetYaw = (cursorX / width - 0.5) * 0.5;
+      targetPitch = (cursorY / height - 0.5) * 0.24;
+      targetEnergy = 0.98;
+      if (event.type === "pointerdown" && !(event.target instanceof Element && event.target.closest("input, button, a, select"))) burst = 1.4;
+      request();
     }
-    function leave() {
-      inside = false;
-      impulse = 0;
-      start();
+    function endTouch(event: PointerEvent) {
+      if (event.pointerType !== "mouse") release();
     }
-    function release(e: PointerEvent) {
-      if (e.pointerType !== "mouse") leave();
+    function release() {
+      targetYaw = targetPitch = targetEnergy = 0;
+      if (motion.matches) burst = 0;
+      request();
     }
-    panel.addEventListener("pointermove", move);
-    panel.addEventListener("pointerdown", move);
-    panel.addEventListener("pointerup", release);
-    panel.addEventListener("pointerleave", leave);
-    panel.addEventListener("pointercancel", leave);
-    media.addEventListener("change", leave);
+    const observer = new ResizeObserver(inHero ? resize : reposition);
+    observer.observe(host);
+    const intersection = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible) reposition();
+      else {
+        cancelAnimationFrame(frame);
+        frame = lastFrame = 0;
+        yaw = pitch = energy = burst = 0;
+        release();
+        context.clearRect(0, 0, width, height);
+      }
+    });
+    intersection.observe(host);
+    window.addEventListener("resize", resize);
+    if (!inHero) window.addEventListener("scroll", reposition, { passive: true });
+    pointerSurface.addEventListener("pointermove", move, { passive: true });
+    pointerSurface.addEventListener("pointerdown", move, { passive: true });
+    window.addEventListener("pointerup", endTouch);
+    window.addEventListener("pointercancel", release);
+    window.addEventListener("blur", release);
+    leaveSurface.addEventListener("pointerleave", release);
+    document.addEventListener("visibilitychange", request);
+    motion.addEventListener("change", release);
+    resize();
     return () => {
       cancelAnimationFrame(frame);
-      for (const p of active) p.dx = p.dy = p.vx = p.vy = 0;
-      panel.removeEventListener("pointermove", move);
-      panel.removeEventListener("pointerdown", move);
-      panel.removeEventListener("pointerup", release);
-      panel.removeEventListener("pointerleave", leave);
-      panel.removeEventListener("pointercancel", leave);
-      media.removeEventListener("change", leave);
+      observer.disconnect();
+      intersection.disconnect();
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("scroll", reposition);
+      pointerSurface.removeEventListener("pointermove", move);
+      pointerSurface.removeEventListener("pointerdown", move);
+      window.removeEventListener("pointerup", endTouch);
+      window.removeEventListener("pointercancel", release);
+      window.removeEventListener("blur", release);
+      leaveSurface.removeEventListener("pointerleave", release);
+      document.removeEventListener("visibilitychange", request);
+      motion.removeEventListener("change", release);
     };
-  }, []);
-  return <canvas width={artSize} height={artSize} aria-hidden ref={ref} />;
+  }, [anchor, scene]);
+  const canvas = <canvas className="particleCanvas" aria-hidden="true" ref={ref} />;
+  return scene === "hero" ? canvas : createPortal(canvas, document.body);
 }

@@ -26,15 +26,6 @@
   width: 44px;
   height: 44px;
 }
-.poster canvas {
-  position: absolute;
-  z-index: -2;
-  top: -5%;
-  left: 56%;
-  transform: translateX(-50%);
-  height: min(138svh, 98vw);
-  width: auto;
-}
 .poster:after {
   content: "";
   position: absolute;
@@ -167,8 +158,7 @@
   margin-top: 5px;
 }
 .swapMode,
-.divider,
-.privacy {
+.divider {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -197,13 +187,6 @@
 .guest {
   background: #151914;
   border: 1px solid #40483d;
-}
-.privacy {
-  margin-top: 15px;
-  text-align: center;
-}
-.privacy svg {
-  width: 14px;
 }
 .loginBadge {
   border: 1px solid #35442c;

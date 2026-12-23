@@ -4,6 +4,7 @@ import { type PanelProps as Props } from "../../app/panelTypes";
 import { day } from "../../domain/tracking";
 import { formatMeasurement, weightFactor, weightUnit } from "../../shared/format";
 import { entryFactor } from "../journal/entries";
+import { acceptedImageTypes, decodeJournalImage } from "../../shared/images";
 
 export function ProgressPhotos({ d, save, time }: Props) {
   const [date, pick] = useState(day(time)),
@@ -14,7 +15,7 @@ export function ProgressPhotos({ d, save, time }: Props) {
     dates = Object.keys(photos).sort();
   async function add(file: File) {
     try {
-      const img = await createImageBitmap(file),
+      const img = await decodeJournalImage(file),
         ratio = Math.min(1, 500 / Math.max(img.width, img.height));
       const canvas = document.createElement("canvas");
       canvas.width = img.width * ratio;
@@ -29,14 +30,14 @@ export function ProgressPhotos({ d, save, time }: Props) {
       last(date);
       note("");
     } catch {
-      note("Try a smaller JPEG or PNG.");
+      note("Try a smaller JPEG, PNG or WebP.");
     }
   }
   return (
     <>
       <p>
         Compare up to eight compressed photos. Photos are included in
-        unencrypted backups. Guest photos clear on logout.
+        unencrypted backups.
       </p>
       <input
         aria-label="Photo date"
@@ -51,7 +52,7 @@ export function ProgressPhotos({ d, save, time }: Props) {
           !date || date > day(time) || (dates.length >= 8 && !photos[date])
         }
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept={acceptedImageTypes}
         onChange={(e) => {
           const file = e.target.files?.[0];
           if (file && (!photos[date] || confirm("Replace this date’s photo?")))

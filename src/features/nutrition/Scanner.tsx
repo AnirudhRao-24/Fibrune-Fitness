@@ -9,6 +9,8 @@ import { useEffect, useRef, useState } from "react";
 import { type Data } from "../../app/data";
 import { food, type Food } from "../../domain/engine";
 import { validBarcode } from "../../domain/tracking";
+import { acceptedImageTypes, decodeJournalImage } from "../../shared/images";
+import { maxNameLength } from "../../storage/journalInput";
 
 type Save = (v: Partial<Data>) => void;
 function decode(source: CanvasImageSource, width: number, height: number) {
@@ -109,13 +111,13 @@ export function Scanner({
           <input
             aria-label="Scan photo"
             type="file"
-            accept="image/*"
+            accept={acceptedImageTypes}
             onChange={async (e) => {
               const file = e.target.files?.[0];
               if (!file) return;
               e.target.value = "";
               try {
-                const image = await createImageBitmap(file);
+                const image = await decodeJournalImage(file);
                 try {
                   found(decode(image, image.width, image.height));
                 } finally {
@@ -159,7 +161,7 @@ export function Scanner({
               e.preventDefault();
               const f = new FormData(e.currentTarget),
                 name = String(f.get("name")).trim();
-              if (!name) return;
+              if (!name || name.length > maxNameLength) return;
               const item = food(
                 name,
                 Number(f.get("kcal")),
@@ -176,7 +178,7 @@ export function Scanner({
             }}
           >
             <h3>New label · per 100 g</h3>
-            <input required name="name" placeholder="Brand and product" />
+            <input required name="name" placeholder="Brand and product" maxLength={maxNameLength} />
             <div className="grid">
               {["kcal", "protein", "carbs", "fat", "fiber"].map((k) => (
                 <label key={k}>

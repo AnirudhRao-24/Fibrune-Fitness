@@ -2,7 +2,7 @@
 
 After creating a local account or starting a guest session, fill in your age, height, weight and activity level. You can edit these under Profile any time.
 
-In Body, tap a muscle or pick its name to zoom. Use **Reset view** to return to the full model and **Recovery details** to inspect recent training. The 2D map offers the same controls when 3D is unavailable.
+In Body, tap a muscle or pick its name to zoom in 3D. Use **Reset view** to return to the full model and **Recovery details** to inspect recent training. The 2D map highlights the selected muscle while keeping both views in frame.
 
 ## On iPhone, iPad and Android
 
@@ -41,17 +41,21 @@ Search by feature with Ctrl+K or Command+K. The app uses the device's reduced-mo
 
 ## Sign-in and profiles
 
-Open Fibrune.html in Chrome. Sign up with an email address, a display name and a unique password of at least ten characters. Check the starting values in Profile before using daily targets. Personal, Training and Nutrition have separate settings with a shared Save changes action. Account contains Backup & export. Log out ends the session in the current tab.
+On Android or the hosted web app, select **Continue with Google** or sign up with your email address and a password. Use **Forgot password?** to recover a Firebase email account. Use the same account after reinstall to recover synced workouts, meals, check-ins and photos. Wait for **Cloud sync is up to date** in **Profile → Account** before removing the app.
 
-Accounts are local to this browser and file location. The email identifies the local account. There is no email verification, cloud sync or password reset. The browser encrypts saved accounts using Web Crypto AES-GCM and a password-derived key. The active tab stores session key material to support reloads. Browser session restore can reopen tabs, so log out before leaving a shared device. The app cannot protect an unlocked browser or compromised device. Export a JSON backup before moving the file or clearing browser storage. Backups are unencrypted. Keep them private.
+The standalone HTML file also supports password accounts stored in the local browser. If you already have one, choose **Use an existing local account**, export your journal, and restore it after signing in with Firebase to start cloud sync. JSON backups are unencrypted. Keep them private.
 
-Continue as guest opens a blank temporary journal. Personal measurements, training preferences and dietary targets are optional. Before logging out, export any guest data you want to keep. After signing up, restore the backup to bring it into the saved account.
+Continue as guest opens a journal stored on this device. Closing and reopening Fibrune restores the guest session. Logging out returns to sign-in and keeps the journal available under **Continue as guest**. Guest and account journals are separate. To move data into an account, export a backup as a guest and then restore it from that account.
 
-If you used the previous release, open the same file in the same browser. Sign up and check the option to copy the previous records. Only select this on your own browser. Fibrune preserves the original unencrypted legacy record. The copy option disappears after a successful import. The paired sample sessions and matching sample meal from older releases are excluded when their signature matches. Existing personal logs are retained.
+Uninstalling the Android app or clearing its app data removes guest and unsynced records on that installation. For the home-screen web app, clearing website data also clears local journals. Use **Backup & export** before switching devices or clearing storage when sync is pending.
+
+If you used a version that saved unencrypted records, open Fibrune in the same browser and select the option to move the old records when creating a local account. Use this only for your own journal. Fibrune removes the old copy after the encrypted journal is saved. Local password accounts ask for the password again when you reopen or reload the page.
 
 ## Navigation
 
-Press Ctrl+K or Command+K or choose the magnifying glass to search actions. Use the arrow keys and Enter to select one. Escape closes the menu. Moving the pointer over the figure disperses particles. A press creates a stronger ripple. The interface respects the operating system preference for reduced motion.
+In **Body studio**, drag to rotate and scroll or pinch to zoom. Select a muscle on the model or in the list to focus on it. **Separate muscles** moves the muscle groups apart, and **Reassemble** brings them back. You can adjust the separation with the slider. Use **2D** for the front and back map. With the 3D canvas focused, arrow keys rotate it, plus or minus zooms, and Home resets the view.
+
+Press Ctrl+K or Command+K or choose the magnifying glass to search actions. Use the arrow keys and Enter to select one. Escape closes the menu. Move the pointer across sign-in to scatter particles across the screen, or hover over the Today hero to scatter them inside the card. A press on the background creates a stronger ripple. The interface respects the operating system preference for reduced motion.
 
 ## Daily use
 
