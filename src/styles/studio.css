@@ -183,25 +183,38 @@ header.studioRail {
   border-radius: 14px;
   background: #172017;
 }
-.studioShell .studioOverlay, .releaseOverlay.studioOverlay {
+.studioOverlay {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   width: 100%;
   height: 100%;
+  height: 100dvh;
   max-width: none;
   max-height: none;
   box-sizing: border-box;
   margin: 0;
+  --dialog-gutter: clamp(12px, 3vw, 24px);
+  padding: max(var(--dialog-gutter), var(--safeTop))
+    max(var(--dialog-gutter), var(--insetR))
+    max(var(--dialog-gutter), var(--safeBottom))
+    max(var(--dialog-gutter), var(--insetL));
   border: 0;
   color: inherit;
   overflow: hidden;
 }
-.studioShell .studioOverlay:not([open]), .releaseOverlay.studioOverlay:not([open]) { display: none; }
+.studioOverlay:not([open]) { display: none; }
 .studioOverlay::backdrop { background: transparent; }
 .studioOverlay .studioSheet {
+  width: min(100%, var(--dialog-width, 620px));
+  max-height: 100%;
   background: #1a241b;
   border: 1px solid #4a5a48;
   border-radius: 15px;
   box-shadow: 0 18px 66px #050905a8;
 }
+.studioSheet:has(.studio) { --dialog-width: 650px; }
+.releaseOverlay { --dialog-width: 460px; }
+.logoutOverlay, .actionOverlay { --dialog-width: 430px; }
+.actionOverlay h2 { text-transform: none; }
 body:has(.studioOverlay[open]) { overflow: hidden; }
 .studioOverlay .exercisePick {
   display: grid;
@@ -225,7 +238,6 @@ body:has(.studioOverlay[open]) { overflow: hidden; }
   border-radius: 8px;
 }
 .studioOverlay .exerciseAdd:hover { background: #3d5432; color: #f3ffd4; }
-.releaseOverlay .studioSheet { max-width: 460px; }
 .releaseOverlay a.releaseDownload {
   display: inline-flex;
   align-items: center;
@@ -638,8 +650,6 @@ body:has(.studioOverlay[open]) { overflow: hidden; }
   animation: gateSpin .85s linear infinite;
 }
 @keyframes gateSpin { to { transform: rotate(360deg); } }
-.studioShell .studioOverlay.logoutOverlay { place-items: center; }
-.logoutOverlay .studioSheet { max-width: 430px; }
 .profileAvatar { overflow: hidden; }
 .profileAvatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .profileIdentity { display: grid; gap: 15px; }
@@ -740,8 +750,6 @@ body:has(.studioOverlay[open]) { overflow: hidden; }
   .touchHint { display: inline; }
 }
 @media (max-width: 560px) {
-  .studioShell .studioOverlay, .releaseOverlay.studioOverlay { place-items: end center; }
-  .studioOverlay .studioSheet { width: 100%; border-radius: 15px; }
   .pageMasthead .row button:not(.primary) { display: none; }
   .pageMasthead > button, .pageMasthead .row > button { max-width: 135px; padding-inline: 9px; }
   .workspace > .toolShelf { display: flex; flex-wrap: wrap; gap: 5px; }

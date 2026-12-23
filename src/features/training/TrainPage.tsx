@@ -2,6 +2,7 @@ import { Check, Dumbbell, Plus, ScanLine, Star, Trash2, X } from "lucide-react";
 import React, { useState } from "react";
 import { type Workspace } from "../../app/useWorkspace";
 import { date } from "../../components/fields";
+import { useActionDialog } from "../../components/ActionDialog";
 import type { SetLog } from "../../domain/engine";
 import { clock, day, logTime } from "../../domain/tracking";
 import { setIssue, setLimits } from "../../domain/workoutSets";
@@ -34,6 +35,7 @@ export function TrainPage({
   pending,
   startPlan,
 }: Workspace) {
+  const { ask } = useActionDialog();
   const [workoutDate, setWorkoutDate] = useState(day());
   const [editing, edit] = useState<number>();
   function checkSets(entries: SetLog[], draft = false) {
@@ -207,14 +209,16 @@ export function TrainPage({
             <button
               className="primary"
               disabled={!finishSets.length || pending}
-              onClick={() => {
+              onClick={async () => {
                 if (!checkSets(finishSets)) return;
                 if (
                   d.live &&
                   finishSets.length < sets.length &&
-                  !confirm(
-                    "Log completed sets only and discard the unchecked sets?",
-                  )
+                  !await ask({
+                    title: "Log completed sets?",
+                    message: "Unchecked sets will be discarded.",
+                    label: "Log completed sets",
+                  })
                 )
                   return;
                 const now = Date.now();

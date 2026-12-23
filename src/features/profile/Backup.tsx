@@ -1,6 +1,7 @@
 import { Download } from "lucide-react";
 import { useState } from "react";
 import type { Data } from "../../app/data";
+import { useActionDialog } from "../../components/ActionDialog";
 import { total, type SetLog } from "../../domain/engine";
 import { maxJournalBytes, readBackup } from "../../storage/journalInput";
 import { day } from "../../domain/tracking";
@@ -36,6 +37,7 @@ export function Backup({
   sets: SetLog[];
   restore: (data: Data, draft: SetLog[]) => Promise<void>;
 }) {
+  const { ask } = useActionDialog();
   const [msg, note] = useState("");
   function exportFile(name: string, body: string) {
     try {
@@ -79,12 +81,7 @@ export function Backup({
               try {
                 if (file.size > maxJournalBytes) throw Error("This backup is too large to open.");
                 const { data, draft } = readBackup(await file.text());
-                if (
-                  !confirm(
-                    "Replace the current journal with this backup?",
-                  )
-                )
-                  return;
+                if (!await ask({ title: "Restore this backup?", message: "It will replace your current journal.", label: "Restore backup" })) return;
                 await restore(data, draft);
               } catch (cause) {
                 note(cause instanceof Error ? cause.message : "Could not restore this backup.");

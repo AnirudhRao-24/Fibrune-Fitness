@@ -1,4 +1,5 @@
 import { Dropdown } from "../../components/Dropdown";
+import { useActionDialog } from "../../components/ActionDialog";
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import logo from "../../../assets/branding/icon-192.png";
@@ -24,6 +25,7 @@ export function ProfileSetup({
   complete: () => void;
   leave: () => void;
 }) {
+  const { ask } = useActionDialog();
   const [initial] = useState(() => {
     if (account.record) return cleanLegacy(account.record.data);
     const data = init();
@@ -180,7 +182,7 @@ export function ProfileSetup({
               <button
                 type="button"
                 onClick={async () => {
-                  if (!confirm("Log out and return to sign-in?")) return;
+                  if (!await ask({ title: "Log out?", message: "You’ll return to sign-in.", label: "Log out" })) return;
                   wait(true);
                   try {
                     await account.signOut();

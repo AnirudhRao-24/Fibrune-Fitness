@@ -1,4 +1,5 @@
 import { Dropdown } from "../../components/Dropdown";
+import { useActionDialog } from "../../components/ActionDialog";
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import { type PanelProps as Props } from "../../app/panelTypes";
@@ -7,6 +8,7 @@ import { foods, targets, total } from "../../domain/engine";
 import { round } from "../../shared/format";
 
 export function MealPlanner({ d, meal }: Props) {
+  const { ask } = useActionDialog();
   const [kind, choose] = useState("Vegetarian"),
     [budget, cap] = useState(""),
     [goal, target] = useState(""),
@@ -118,12 +120,13 @@ export function MealPlanner({ d, meal }: Props) {
         <Dropdown
           aria-label="Food preference"
           value={kind}
-          onChange={(e) => {
+          onChange={async (e) => {
+            const preference = e.target.value;
             if (
               !basket.length ||
-              confirm("Clear the plate and change preference?")
+              await ask({ title: "Change food preference?", message: "This clears the foods on your plate.", label: "Change preference" })
             ) {
-              choose(e.target.value);
+              choose(preference);
               fill([]);
               search("");
             }
@@ -135,10 +138,10 @@ export function MealPlanner({ d, meal }: Props) {
         </Dropdown>
         <button
           disabled={!(+goal > 0 && +goal <= 10000)}
-          onClick={() => {
+          onClick={async () => {
             if (
               !basket.length ||
-              confirm("Replace this plate with a suggested meal?")
+              await ask({ title: "Replace this plate?", message: "The suggested meal will replace the foods on your plate.", label: "Replace plate" })
             )
               match();
           }}

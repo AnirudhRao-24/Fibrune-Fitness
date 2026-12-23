@@ -1,4 +1,5 @@
 import { Dropdown } from "../../components/Dropdown";
+import { useActionDialog } from "../../components/ActionDialog";
 import { useState } from "react";
 import { type PanelProps as Props } from "../../app/panelTypes";
 import { day } from "../../domain/tracking";
@@ -7,6 +8,7 @@ import { entryFactor } from "../journal/entries";
 import { acceptedImageTypes, decodeJournalImage } from "../../shared/images";
 
 export function ProgressPhotos({ d, save, time }: Props) {
+  const { ask } = useActionDialog();
   const [date, pick] = useState(day(time)),
     [err, note] = useState(""),
     [a, first] = useState(""),
@@ -53,11 +55,11 @@ export function ProgressPhotos({ d, save, time }: Props) {
         }
         type="file"
         accept={acceptedImageTypes}
-        onChange={(e) => {
+        onChange={async (e) => {
           const file = e.target.files?.[0];
-          if (file && (!photos[date] || confirm("Replace this date’s photo?")))
-            add(file);
           e.target.value = "";
+          if (file && (!photos[date] || await ask({ title: "Replace this date’s photo?", label: "Replace photo" })))
+            await add(file);
         }}
       />
       <p>{err}</p>
@@ -86,8 +88,8 @@ export function ProgressPhotos({ d, save, time }: Props) {
                     {entry?.waist ? "Waist " + formatMeasurement(entry.waist * entryFactor("waist", d.p.units)) + (d.p.units === "Imperial" ? " in" : " cm") : ""}
                   </p>
                   <button
-                    onClick={() => {
-                      if (confirm("Remove this photo?")) {
+                    onClick={async () => {
+                      if (await ask({ title: "Remove this photo?", label: "Remove photo" })) {
                         const next = { ...photos };
                         delete next[k];
                         save({ photos: next });

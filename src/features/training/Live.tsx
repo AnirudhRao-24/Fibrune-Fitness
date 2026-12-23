@@ -1,4 +1,5 @@
 import { Dropdown } from "../../components/Dropdown";
+import { useActionDialog } from "../../components/ActionDialog";
 import { Play, Timer } from "lucide-react";
 import { useEffect, useState } from "react";
 import { type Data } from "../../app/data";
@@ -15,6 +16,7 @@ export function Live({
   save: Save;
   sets: SetLog[];
 }) {
+  const { ask } = useActionDialog();
   const [t, tick] = useState(Date.now);
   useEffect(() => {
     if (!d.live) return;
@@ -32,8 +34,8 @@ export function Live({
               {sets.filter((s) => s.done).length} / {sets.length} sets
             </span>
             <button
-              onClick={() => {
-                if (confirm("Stop the timer and keep the current draft?"))
+              onClick={async () => {
+                if (await ask({ title: "Stop the workout timer?", message: "Your current draft will be kept.", label: "Stop timer" }))
                   save({ live: 0, restEnd: 0 });
               }}
             >

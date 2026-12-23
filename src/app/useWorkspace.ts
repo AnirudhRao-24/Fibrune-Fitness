@@ -26,6 +26,7 @@ import { useMotion } from "./navigation";
 import { weightFactor } from "../shared/format";
 import type { MuscleSelection } from "../features/body/regions";
 import { useReminders } from "../features/profile/useReminders";
+import { useActionDialog } from "../components/ActionDialog";
 
 export function useWorkspace({
   account,
@@ -34,6 +35,7 @@ export function useWorkspace({
   account: SessionAccount;
   leave: () => void;
 }) {
+  const { ask } = useActionDialog();
   const [mealSearch, searchMeals] = useState(""),
     [error, warning] = useState("");
   const [journal, update] = useState<RecordSet>(() => ({
@@ -96,11 +98,13 @@ export function useWorkspace({
       leave();
     } catch {
       if (
-        confirm(
-          account.sync
-            ? "Log out for now? Changes saved on this device will sync the next time you sign in. Export a backup before uninstalling."
-            : "Some changes could not be saved. Log out without those changes?",
-        )
+        await ask({
+          title: "Log out now?",
+          message: account.sync
+            ? "Changes saved on this device will sync the next time you sign in. Export a backup before uninstalling."
+            : "Some changes could not be saved. Logging out will discard those changes.",
+          label: "Log out",
+        })
       ) {
         try {
           await account.signOut(true);
@@ -114,13 +118,6 @@ export function useWorkspace({
       tell("");
     }
   }
-  useEffect(() => {
-    function key(e: KeyboardEvent) {
-      if (e.key === "Escape" && !leaving.current) open("");
-    }
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, []);
   async function save(
     patch: Partial<Data>,
     success?: string,
@@ -312,7 +309,8 @@ export function useWorkspace({
     function shortcut(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        if (!modal || modal === "Quick actions")
+        const top = Array.from(document.querySelectorAll("dialog[open]")).at(-1);
+        if (!top || (top.getAttribute("aria-labelledby") === "dialog-title" && modal === "Quick actions"))
           open(modal ? "" : "Quick actions");
       }
     }

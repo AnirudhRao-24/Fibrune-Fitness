@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useActionDialog } from "../../components/ActionDialog";
 import { type Data } from "../../app/data";
 import { total, type Food, type Item } from "../../domain/engine";
 import { recipe } from "../../domain/tracking";
@@ -16,6 +17,7 @@ export function Recipe({
   items: Item[];
   add: (f: Food) => void;
 }) {
+  const { ask } = useActionDialog();
   const [yieldG, set] = useState(""),
     [serves, count] = useState("4");
   const t = total(items);
@@ -26,7 +28,7 @@ export function Recipe({
         const name = String(new FormData(e.currentTarget).get("name")).trim();
         if (!name || name.length > maxNameLength - " · whole batch".length ||
             d.extra.some((f) => f.name === name))
-          return alert("Choose a unique recipe name.");
+          return void ask({ title: "Choose a unique recipe name" });
         const result = recipe(name, items, +yieldG, +serves);
         save({
           extra: [...d.extra, result],

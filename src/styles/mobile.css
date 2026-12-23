@@ -51,12 +51,8 @@ summary {
   body .shade {
     backdrop-filter: none;
     background: #060906dc;
-    padding: calc(8px + var(--safeTop)) max(8px, var(--insetR))
-      calc(8px + var(--safeBottom)) max(8px, var(--insetL));
-    height: 100dvh;
   }
   body .dialog {
-    max-height: calc(100dvh - 28px - var(--safeTop) - var(--safeBottom));
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
     scroll-padding-top: 75px;

@@ -2,6 +2,7 @@ import { Flame, ScanBarcode, Star, Trash2, Utensils } from "lucide-react";
 import { useState } from "react";
 import type { Workspace } from "../../app/useWorkspace";
 import { Dropdown } from "../../components/Dropdown";
+import { useActionDialog } from "../../components/ActionDialog";
 import { fmt, macro } from "../../components/fields";
 import { total } from "../../domain/engine";
 import { day, logTime } from "../../domain/tracking";
@@ -27,6 +28,7 @@ export function NutritionPage({
   editMealDraft,
   pending,
 }: Workspace) {
+  const { ask } = useActionDialog();
   const [historyDate, setHistoryDate] = useState(day(time));
   const [message, setMessage] = useState("");
   const draft = d.mealDraft;
@@ -274,11 +276,11 @@ export function NutritionPage({
                 {m.name} · {fmt(total(m.items).kcal)} kcal
               </summary>
               <button
-                onClick={() => {
+                onClick={async () => {
                   if (
                     items.length &&
                     draft?.editingAt !== m.at &&
-                    !confirm("Replace the current meal draft?")
+                    !await ask({ title: "Replace your meal draft?", label: "Replace draft" })
                   )
                     return;
                   editMealDraft({

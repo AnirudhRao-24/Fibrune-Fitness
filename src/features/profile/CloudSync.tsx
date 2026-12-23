@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useActionDialog } from "../../components/ActionDialog";
 import type { JournalSync, SyncStatus } from "../../storage/session";
 
 const messages: Record<SyncStatus, string> = {
@@ -11,6 +12,7 @@ const messages: Record<SyncStatus, string> = {
 };
 
 export function CloudSync({ sync }: { sync: JournalSync }) {
+  const { ask } = useActionDialog();
   const [status, setStatus] = useState(() => sync.status());
   const [restoring, setRestoring] = useState(false);
   const [error, setError] = useState("");
@@ -20,7 +22,11 @@ export function CloudSync({ sync }: { sync: JournalSync }) {
   }, [sync]);
 
   async function restore() {
-    if (!confirm("Open the synced journal? Export your current journal first to keep these changes.")) return;
+    if (!await ask({
+      title: "Open the synced journal?",
+      message: "Export your current journal first if you want to keep these changes.",
+      label: "Open journal",
+    })) return;
     setRestoring(true);
     setError("");
     try {

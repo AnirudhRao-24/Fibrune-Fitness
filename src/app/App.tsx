@@ -20,6 +20,7 @@ import { TrainPage } from "../features/training/TrainPage";
 import { gear, goals } from "./data";
 import { Dialogs } from "./Dialogs";
 import { useWorkspace } from "./useWorkspace";
+import { useActionDialog } from "../components/ActionDialog";
 
 import logo from "../../assets/branding/icon-192.png";
 import { ProfilePage } from "../features/profile/ProfilePage";
@@ -38,6 +39,7 @@ export function App({
   leave: () => void;
 }) {
   const workspace = useWorkspace({ account, leave });
+  const { showing: actionOpen } = useActionDialog();
   const {
     error,
     d,
@@ -223,7 +225,7 @@ export function App({
         </div>
       )}
       {modal && <Dialogs {...workspace} />}
-      <ReleaseUpdate enabled={!d.live && !modal} />
+      <ReleaseUpdate enabled={!d.live && !modal && !actionOpen} />
     </div>
   );
 }

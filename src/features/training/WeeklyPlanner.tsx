@@ -1,4 +1,5 @@
 import { Dropdown } from "../../components/Dropdown";
+import { useActionDialog } from "../../components/ActionDialog";
 import { ArrowLeftRight, Plus, ScanLine, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { type PanelProps as Props } from "../../app/panelTypes";
@@ -32,6 +33,7 @@ export function WeeklyPlanner({
   sets,
   change,
 }: Props) {
+  const { ask } = useActionDialog();
   const [index, setIndex] = useState(0),
     [split, choose] = useState(""),
     [q, search] = useState(""),
@@ -90,12 +92,12 @@ export function WeeklyPlanner({
     change([...sets, ...next]);
     navigate(1);
   };
-  function apply(light: boolean) {
+  async function apply(light: boolean) {
     if (!light && !split) return;
     if (
       !light &&
       days.some((k) => plans[k]?.moves.length) &&
-      !confirm("Replace the next seven days of planned workouts?")
+      !await ask({ title: "Replace your weekly plan?", message: "This replaces planned workouts for the next seven days.", label: "Replace plan" })
     )
       return;
     const next = { ...plans };

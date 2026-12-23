@@ -10,6 +10,7 @@ import "./styles/mobile.css";
 import "./styles/profile.css";
 import "./styles/studio.css";
 import { App } from "./app/App";
+import { ActionDialogProvider } from "./components/ActionDialog";
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -123,15 +124,16 @@ function Gate() {
       </>
     );
   return (
-    <SignedIn
-      key={session.provider + ":" + session.id}
-      account={session}
-      leave={() => {
-        clearReminders();
-        window.scrollTo(0, 0);
-        enter(null);
-      }}
-    />
+    <ActionDialogProvider key={session.provider + ":" + session.id}>
+      <SignedIn
+        account={session}
+        leave={() => {
+          clearReminders();
+          window.scrollTo(0, 0);
+          enter(null);
+        }}
+      />
+    </ActionDialogProvider>
   );
 }
 const root = document.getElementById("root")!;

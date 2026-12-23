@@ -1,4 +1,5 @@
 import { Dropdown } from "../components/Dropdown";
+import { useActionDialog } from "../components/ActionDialog";
 import { Plus, ScanLine, Star, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { date, select } from "../components/fields";
@@ -53,6 +54,7 @@ export function Dialogs({
   logout,
   reminders,
 }: Workspace) {
+  const { ask } = useActionDialog();
   const overlay = useRef<HTMLDialogElement>(null);
   const [signingOut, wait] = useState(false);
   useEffect(() => {
@@ -340,7 +342,7 @@ export function Dialogs({
                 get = (k: string) => String(f.get(k) || "").trim(),
                 name = get("name");
               if (!name || name.length > 160 || [...lib, ...pantry].some((a) => a.name === name))
-                return alert("Choose a unique name");
+                return void ask({ title: "Choose a unique name" });
               if (modal === "Custom exercise") {
                 save({
                   custom: [
