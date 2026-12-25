@@ -36,7 +36,7 @@ Whether you're training at the gym or working out at home, Fibrune helps you und
 - View exercise instructions and movement cues.
 
 ### 🥗 Nutrition Tracking
-- Search a curated food database.
+- Search a curated food database. 
 - Track daily calories, protein, carbohydrates, and fats.
 - Create and save custom recipes.
 - Build meals using the meal planner.
