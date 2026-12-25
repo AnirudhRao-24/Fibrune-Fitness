@@ -1,120 +1,350 @@
-# Fibrune
+# Fibrune — Your Personal Fitness Journal
 
-Fibrune is a local-first fitness journal. Explore muscles in 2D and 3D, plan and log workouts, track recovery estimates, and search foods to record meals.
+<p align="center">
+  <strong>Train smarter. Understand your body. Track your progress.</strong>
+</p>
 
-[User guide](docs/user-guide.md) · [Asset notices](licenses/Attribution.txt)
+Fibrune is a modern, local-first fitness application designed to bring workout planning, exercise tracking, nutrition management, muscle recovery analysis, and fitness progress into one place.
 
-## Install the app
+It goes beyond traditional workout trackers by combining an interactive 3D anatomical model with training analytics, personalized recovery estimates, and nutrition tools.
 
-| Platform | Install |
-| --- | --- |
-| Android | Download the signed APK from [Releases](https://github.com/AnirudhRao-24/Fibrune-Fitness/releases/latest). Open it on the device and approve installation if Android prompts you. |
-| iPhone and iPad | Open [Fibrune](https://anirudhrao-24.github.io/Fibrune-Fitness/) in Safari. Tap **Share → Add to Home Screen**, enable **Open as Web App** if offered, then tap **Add**. |
-| Windows | Download and extract the desktop ZIP from Releases. Open `Fibrune.html` in your browser, or run `Open-Fibrune.cmd` with Node.js installed. |
+Whether you're training at the gym or working out at home, Fibrune helps you understand your training, monitor your progress, and make more informed fitness decisions.
 
-The APK comes with its app files bundled. The home-screen app caches its files on the first online visit. Sign in to restore a synced journal across devices. Use **Backup & export** to move a guest or local journal.
+---
 
-## Run on your computer
+## ✨ Features
 
-Install [Node.js 24 LTS](https://nodejs.org/) with npm. Use a current browser such as Chrome, Edge, Firefox or Safari. Git is optional when downloading a ZIP. The app needs no API keys, environment file, external account or database server.
+### 🧍 Interactive Body Studio
+- Explore a detailed 3D human muscular anatomy model.
+- Rotate, zoom, and inspect individual muscle groups.
+- Explore front and back anatomical views using a 2D muscle map.
+- Separate and reassemble muscle groups.
+- Visualize primary and secondary muscles involved in exercises.
+- Monitor estimated muscle fatigue and recovery.
 
-### 1. Get the source
+### 🏋️ Workout Management
+- Create personalized weekly workout plans.
+- Choose from different training splits:
+  - Push / Pull / Legs
+  - Upper / Lower
+  - Full Body
+  - At Home
+- Browse and search the exercise catalog.
+- Track individual sets, repetitions, weights, and perceived effort (RPE).
+- Use Gym Mode for timed workout sessions and rest timers.
+- Save workout templates and repeat previous sessions.
+- View exercise instructions and movement cues.
 
-In PowerShell on Windows or Terminal on macOS and Linux, run
+### 🥗 Nutrition Tracking
+- Search a curated food database.
+- Track daily calories, protein, carbohydrates, and fats.
+- Create and save custom recipes.
+- Build meals using the meal planner.
+- Explore Indian foods and regional food names.
+- Scan food barcodes and save nutritional information locally.
+- Track daily nutrition against personalized targets.
 
-~~~sh
-git clone https://github.com/AnirudhRao-24/Fibrune-Fitness.git
-cd Fibrune-Fitness
-~~~
+### 🧠 Muscle Recovery & Readiness
+- Estimate recovery levels for individual muscle groups.
+- Analyze training history and workout intensity.
+- Account for sleep and training experience in recovery estimates.
+- View muscle recovery timelines and forecasts.
+- Track left-side and right-side training separately.
+- Record personal recovery feedback to calibrate experimental recovery estimates.
+- View daily readiness and training volume.
 
-Alternatively, choose **Code → Download ZIP** on GitHub and extract it. Open a terminal in the extracted folder containing `package.json` and `package-lock.json`. On Windows you can right-click inside that folder and choose **Open in Terminal**.
+### 📊 Progress Analytics
+- Monitor strength progression and personal records.
+- View estimated one-rep maximums.
+- Compare training volume across muscle groups.
+- Track body weight and other daily measurements.
+- Upload progress photographs and compare different dates.
+- Review workout and recovery history.
 
-### 2. Install and start
+### 📅 Daily Fitness Management
+- Daily fitness dashboard.
+- Weekly workout planner.
+- Daily check-ins.
+- Water intake tracking.
+- Sleep and activity records.
+- Optional cycle tracking.
+- Personal reminders and workout notifications on supported platforms.
 
-~~~sh
+### 📁 Data Management
+- Local journal storage.
+- Export and restore fitness records using JSON backups.
+- Export workout, nutrition, and check-in records as CSV files.
+- Import supported wearable data using CSV files.
+- Maintain separate fitness journals for different local profiles.
+
+---
+
+## 🛠️ Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| React 19 | User interface |
+| TypeScript | Application logic and type safety |
+| Vite | Development server and build tooling |
+| Three.js | Interactive 3D anatomy visualization |
+| Lucide React | Interface icons |
+| IndexedDB | Local data persistence |
+| Firebase | Optional cloud authentication and synchronization |
+| Zod | Data validation |
+| Meshoptimizer | 3D model optimization |
+
+---
+
+## 🚀 Run Fibrune Locally
+
+Follow these steps to run the application on your computer.
+
+### Prerequisites
+
+Install the following software before proceeding:
+
+| Requirement | Version |
+|---|---|
+| Node.js | 24 or newer |
+| npm | Included with Node.js |
+| Git | Latest version (optional) |
+| Browser | Chrome, Edge, Firefox, or Safari |
+
+- [Download Node.js](https://nodejs.org/)
+- [Download Git](https://git-scm.com/)
+
+To verify your installation, open a terminal and execute:
+
+```bash
 node --version
 npm --version
+git --version
+```
+
+Make sure Node.js reports version 24 or newer.
+
+### Step 1 — Clone the Repository
+
+Open your terminal and run:
+
+```bash
+git clone https://github.com/AnirudhRao-24/Fibrune-Fitness.git
+```
+
+Navigate into the project directory:
+
+```bash
+cd Fibrune-Fitness
+```
+
+Alternatively, download the repository as a ZIP file using GitHub's **Code → Download ZIP** option and extract it.
+
+### Step 2 — Install Dependencies
+
+Inside the project directory, execute:
+
+```bash
 npm ci
+```
+
+This installs the dependencies using the versions specified in `package-lock.json`.
+
+Wait until the installation finishes.
+
+### Step 3 — Start the Development Server
+
+Run:
+
+```bash
 npm run dev
-~~~
+```
 
-Check that Node reports v24 or newer. The first install downloads the locked dependencies. The development command unpacks the anatomy model and generates the mobile mesh, particles and 2D assets before starting Vite. Wait for the **Local** URL, usually [http://localhost:5173](http://localhost:5173). Open the address printed in the terminal and keep the terminal running.
+This command automatically:
 
-### 3. Check the app
+1. Generates the required anatomy and visualization assets.
+2. Prepares the application's generated resources.
+3. Starts the Vite development server.
 
-Sign up for a local account or choose **Continue as guest** to save a separate journal on this device. On your first visit, enter your age, height, weight and activity level to set up your fitness profile. Open **Body**, drag to rotate the model, and select a muscle on the model or in the list. Try **Log workout → Add exercise** to check the exercise catalog.
+Once the process finishes, the terminal displays a local development URL.
 
-Press **Ctrl+C** to stop the development server. To restart, open the same folder and run `npm run dev`. After pulling dependency changes, rerun `npm ci`.
+Open:
 
-## Build and run offline
+```text
+http://localhost:5173
+```
 
-~~~sh
+**Keep the terminal running while using the application.**
+
+### Step 4 — Start Using Fibrune
+
+Once the application opens:
+
+1. Select **Continue as guest** to create a local fitness journal.
+2. Complete your initial fitness profile.
+3. Explore the Today dashboard.
+4. Open Body to explore the 3D anatomy model.
+5. Navigate to Train to create and log workouts.
+6. Explore Nutrition to track your meals.
+7. Visit Progress to analyze your fitness journey.
+
+No external API keys or separately configured database server are required for this basic local guest-mode setup.
+
+---
+
+## 🧪 Testing & Production Build
+
+### Run Tests
+
+Execute the unit test suite:
+
+```bash
 npm test
+```
+
+### Type Checking
+
+Run TypeScript validation:
+
+```bash
+npm run typecheck
+```
+
+### Create a Production Build
+
+Execute:
+
+```bash
 npm run build
+```
+
+This generates the production assets and application builds.
+
+### Preview the Build
+
+After building, run:
+
+```bash
 npm run preview
-~~~
+```
 
-The build generates assets and checks TypeScript before creating the following outputs. Preview serves the desktop build at [http://127.0.0.1:4178](http://127.0.0.1:4178). Rebuild after source changes and stop preview with **Ctrl+C**.
+The desktop application preview is served locally at:
 
-| Output | How to use it |
-| --- | --- |
-| `dist/desktop/` | On Windows, double-click `Open-Fibrune.cmd` with Node installed. On any platform, use the preview command above. |
-| `dist/desktop/Fibrune.html` | Open directly in a browser for a standalone desktop copy. Exercise photos may require internet access. |
-| `dist/mobile/` | Publish the entire directory together on a static HTTPS host for home-screen installation. See the [mobile guide](docs/user-guide.md). |
-| `dist/Fibrune-mobile.html` | Compact preview for browsers that allow local scripts and storage. |
+```text
+http://127.0.0.1:4178
+```
 
-## Journal and backups
+---
 
-Guest journals and older local password accounts stay in the installation where you entered them. A Firebase account restores synced progress on another device or after reinstall. Check **Profile → Account** for sync status before clearing app data. **Backup & export** saves a private JSON copy and can move a journal between accounts. Restoring replaces the current journal. Keep backups outside the repository.
+## 📂 Project Structure
 
-## Firebase sign-in
+```text
+Fibrune-Fitness/
+│
+├── android/             # Android application project
+│
+├── assets/              # Anatomy, branding, food and exercise assets
+│
+├── desktop/             # Desktop application packaging
+│
+├── docs/                # Application documentation
+│
+├── scripts/             # Asset generation and build scripts
+│
+├── src/
+│   ├── app/             # Application entry and shared state
+│   ├── components/      # Reusable UI components
+│   ├── domain/          # Fitness calculations and business logic
+│   ├── features/        # Application features and screens
+│   ├── shared/          # Shared utilities
+│   ├── storage/         # Local and cloud data storage
+│   ├── styles/          # Application styling
+│   └── main.tsx         # Main application entry point
+│
+├── tests/
+│   └── unit/            # Unit tests
+│
+├── index.html
+├── package.json
+├── package-lock.json
+├── tsconfig.json
+└── vite.config.ts
+```
 
-1. In the Firebase console, open or create a project and add a Web app under **Project settings → Your apps**.
-2. In **Authentication → Sign-in method**, enable **Google** and select a support email. Enable **Email/Password** if you also want Firebase email sign-in and password reset.
-3. In **Authentication → Settings → Authorized domains**, add the host serving Fibrune. For a development project, add `localhost` or `127.0.0.1` if you use it. For a hosted build, add its HTTPS hostname.
-4. Copy `.env.example` to `.env.local` and fill in the four public Web app values from step 1. Leave `VITE_FIREBASE_EMAIL_PASSWORD=true` when Email/Password is enabled.
-5. Create a Standard edition Firestore database with ID `(default)`. Publish the contents of [firestore.rules](firestore.rules) under **Firestore Database → Rules**, or use `firebase deploy --only firestore:rules --project YOUR_PROJECT_ID` with an authorized Firebase CLI account.
-6. Restart the development server and open its localhost address. For hosting, rebuild with `npm run build:mobile` and serve `dist/mobile/` over HTTPS.
+---
 
-Google sign-in uses Android Credential Manager in the APK and a browser pop-up in the hosted web app. Use the local HTTP launcher to sign up or sign in on desktop. Standalone HTML opened from a file supports guest journals and existing offline profiles. See [Firebase's Android guide](https://firebase.google.com/docs/auth/android/google-signin) and [web guide](https://firebase.google.com/docs/auth/web/google-signin).
+## ⚙️ Troubleshooting
 
-Firebase Authentication scopes a cloud journal to its account ID. Local password accounts and guest journals stay separate. To move an existing local or guest journal into Firebase, export it, sign in with your Firebase account, and restore the backup.
+**1. npm commands are blocked in Windows PowerShell**
 
-### Cloud journal
+Try using:
 
-Signed-in changes save to a device cache first. Fibrune compresses the journal losslessly and checks the saved data when restoring it. Firestore stores the backup in parts under `users/{uid}/fibruneJournal`. Logging out waits for pending changes to sync. If you choose to leave while offline, saved changes stay available to that account on the same device. If two devices saved different versions, **Profile → Account** offers the synced version and **Backup & export** lets you keep the device copy first.
+```powershell
+npm.cmd ci
+npm.cmd run dev
+```
 
-## Working on the code
+Alternatively, use Command Prompt.
 
-| Path | Purpose |
-| --- | --- |
-| `src/main.tsx`, `src/app/` | Entry point, navigation and shared app state |
-| `src/features/`, `src/components/`, `src/styles/` | Screens, reusable controls and styles |
-| `src/domain/`, `src/storage/`, `src/shared/` | Calculations, local persistence and helpers |
-| `assets/` | Compressed model, icons, food and exercise catalogs |
-| `scripts/`, `desktop/` | Asset generation, packaging and offline launcher |
-| `tests/unit/` | Domain tests run by `npm test` |
+**2. Port 5173 is already in use**
 
-Run `npm run assets` followed by `npm run typecheck` for a standalone type check. Use `npm run build:mobile` for the mobile web build alone.
+Start the application on another port:
 
-### Build the Android APK
+```bash
+npm run dev -- --port 5174
+```
 
-On Windows, install a JDK, Gradle 9.6 or newer, Android SDK Platform 37, and Build Tools 36.0.0. Set `JAVA_HOME` and `ANDROID_HOME` if needed. In Firebase, register the Android app as `io.github.anirudhrao24.fibrunefitness`, add the SHA-1 fingerprint of the APK signing certificate, and download its updated `google-services.json`. Set `FIBRUNE_KEYSTORE_PASSWORD` locally, then build from PowerShell.
+**3. Missing dependencies or Vite errors**
 
-~~~powershell
-npm.cmd run build:mobile
-& ./scripts/build/android.ps1 -Keystore 'C:/path/to/fibrune.p12' -FirebaseConfig 'C:/path/to/google-services.json'
-~~~
+Reinstall the dependencies:
 
-The script verifies the signature and writes the APK to `dist/android/`. Reuse the same release key for upgrades. Keep the key and its password outside the repository.
+```bash
+npm ci
+```
 
-To share the source from a Git checkout, commit your changes and run `npm run package`. This creates `Fibrune-source.zip` from the latest commit. Uncommitted edits are excluded. Dependencies, generated assets, build outputs and archives stay out of Git. The compressed model is already included. No Blender installation or separate model download is needed.
+**4. Blank screen or 3D model not loading**
 
-## Troubleshooting
+- Make sure the development server is running.
+- Use a modern browser.
+- Enable browser hardware acceleration.
+- Check WebGL support.
+- Try the 2D anatomy view if 3D rendering is unavailable.
 
-- **PowerShell blocks npm scripts** — use `npm.cmd ci` and `npm.cmd run dev`, or open Command Prompt.
-- **Missing package.json** — check the current folder with `dir` or `ls`. ZIP downloads may contain a second folder.
-- **Missing Vite or TypeScript** — check the Node version and run `npm ci --include=dev` with internet access.
-- **Port in use** — use the URL Vite prints or run `npm run dev -- --port 5174`. For preview, close any previous launcher using port 4178.
-- **Blank page** — start the development server instead of opening the root HTML file directly. For offline use, open the built HTML file.
-- **3D unavailable** — check browser hardware acceleration and WebGL support. The app includes a 2D fallback.
+**5. Changes are not appearing**
+
+Refresh the browser and check the terminal for compilation errors.
+
+---
+
+## 📱 Supported Platforms
+
+Fibrune supports multiple ways of accessing the application:
+
+- **Windows:** Desktop application and standalone browser version.
+- **Android:** Installable Android application.
+- **iOS / iPadOS:** Installable web application through Safari.
+- **Desktop Browsers:** Chrome, Edge, Firefox, and Safari.
+
+---
+
+## 📌 Important Notes
+
+- Fibrune supports local guest journals without requiring cloud configuration.
+- Exercise demonstration photographs may require an internet connection.
+- Recovery percentages are estimates, not medical assessments.
+- Wearable data import is file-based rather than a live device connection.
+- Local backups should be kept private because they contain personal fitness records.
+
+---
+
+## 📄 License
+
+This project is licensed under the ISC License.
+
+See the repository's license information and asset attribution notices for details.
+
+---
+
+<p align="center">
+  <strong>Fibrune</strong><br/>
+  Train smarter. Recover better. Keep progressing.
+</p>
